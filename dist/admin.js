@@ -32,12 +32,12 @@ export async function adminScreen({app,db,unwrap,submit,escape,today,bucket}) {
       throw error;
     }
   }
-  async function saveFiles(table,key,id,files,prefix,offset) {
+  async function saveFiles(table,key,id,files,prefix,offset,labels=[]) {
     const added=await upload(files,prefix,offset);
     if(!added.length)return;
     try{
       await insert(table,added.map((file,index)=>({
-        ...file,[key]:id,...(table==='concept_files'?{kind:files[index].type.startsWith('video/') || /\.(mp4|webm|mov)$/i.test(file.name)?'video':'image'}:{})
+        ...file,name:labels[index] || file.name,[key]:id,...(table==='concept_files'?{kind:files[index].type.startsWith('video/') || /\.(mp4|webm|mov)$/i.test(file.name)?'video':'image'}:{})
       })));
     }catch(error){
       await storage.remove(added.map(file=>file.path));
@@ -75,7 +75,7 @@ export async function adminScreen({app,db,unwrap,submit,escape,today,bucket}) {
     if(dropped.length) await unwrap(query(table).delete().eq(key,id).in('class_id',dropped));
   }
   function attachments(files){
-    return files.length?`<fieldset><legend>기존 파일에서 삭제할 항목</legend>${files.map(file=>field(escape(file.name),` <input type="checkbox" name="remove_file" value="${escape(file.path)}">`)).join('')}</fieldset>`:'';
+    return files.length?`<fieldset><legend>기존 첨부파일</legend>${files.map((file,index)=>`<div>${tab==='lessons'?field('자료 설명',input('existing_description_'+index,file.name,'maxlength="120" required')):''}${field(tab==='lessons'?'이 자료 삭제':escape(file.name),` <input type="checkbox" name="remove_file" value="${escape(file.path)}">`)}</div>`).join('')}</fieldset>`:'';
   }
   async function render() {
     const config={
@@ -133,7 +133,7 @@ export async function adminScreen({app,db,unwrap,submit,escape,today,bucket}) {
         ${field('수업 날짜',input('lesson_date',row?.lesson_date??today(),'type="date" required'))}
         ${field('수업 구분','<select name="kind" required><option value="">선택</option><option>현행</option><option>창의</option></select>')}
         <div id="tasks">${(tasks.length?tasks:[{}]).map(task=>taskRow(task)).join('')}</div>${button('add-task','숙제 추가')}
-        ${field('수업 필기 PDF',input('files','','type="file" accept="application/pdf,.pdf" multiple'))}${attachments(row?.lesson_files??[])}`;
+        ${field('수업 필기 PDF',input('files','','type="file" accept="application/pdf,.pdf" multiple'))}<div data-file-descriptions></div>${attachments(row?.lesson_files??[])}`;
     } else if(tab==='notices') {
       caption=item=>`${item.kind} · ${item.title}${item.event_date?' · '+item.event_date:''}`;
       body=`${field('제목',input('title',row?.title,'required'))}${field('공지 종류',`<select name="kind"><option>일반</option><option ${row?.kind==='평가'?'selected':''}>평가</option></select>`)}${field('일정 날짜',input('event_date',row?.event_date,'type="date"'))}${field('본문',area('body',row?.body))}${audience(active,row?.notice_classes.map(link=>link.class_id)??[])}`;
@@ -151,6 +151,12 @@ export async function adminScreen({app,db,unwrap,submit,escape,today,bucket}) {
       ${row?button('new','새 글 작성')+button('delete','이 글 삭제'):''}<h2>등록한 글</h2>${list(rows,caption)}`;
     const form=editor.querySelector('form');
     if(tab==='lessons') {
+      const uploadInput = form.elements.files;
+      uploadInput.addEventListener('change', () => {
+        form.querySelector('[data-file-descriptions]').innerHTML = [...uploadInput.files]
+          .filter(file=>file.size)
+          .map(file=>field('자료 설명 · '+escape(file.name),input('new_description','','maxlength="120" placeholder="예: 최상위 19쪽 풀이"'))).join('');
+      });
       const applyKind=()=>{
         const weekday=new Date(form.elements.lesson_date.value+'T00:00:00').getDay();
         form.elements.kind.value=weekday===1||weekday===2?'현행':weekday===3||weekday===4?'창의':'';
@@ -190,7 +196,14 @@ export async function adminScreen({app,db,unwrap,submit,escape,today,bucket}) {
         const existing=row?.lesson_files??[];
         if(!tasks.length&&!files.length&&!existing.some(file=>!removePaths.includes(file.path)))throw new Error('숙제나 PDF를 하나 이상 넣어줘.');
         await upsert(tab,{id,class_id:data.get('class_id'),lesson_date:data.get('lesson_date'),kind:data.get('kind'),published:false,...alertFields});
-        await saveFiles('lesson_files','lesson_id',id,files,`lessons/${id}`,Math.max(-1,...existing.map(file=>file.position))+1);
+        const descriptions=data.getAll('new_description').map(value=>value.trim());
+        await saveFiles('lesson_files','lesson_id',id,files,`lessons/${id}`,Math.max(-1,...existing.map(file=>file.position))+1,descriptions);
+        for(const [index,file] of existing.entries()) {
+          const label=data.get('existing_description_'+index).trim() || file.name;
+          if(!removePaths.includes(file.path) && label!==file.name) {
+            await unwrap(query('lesson_files').update({name:label}).eq('path',file.path));
+          }
+        }
         await removeFiles('lesson_files',existing.filter(file=>removePaths.includes(file.path)));
         await unwrap(db.rpc('save_homework',{target_lesson:id,tasks}));
       } else if(tab==='notices') {
