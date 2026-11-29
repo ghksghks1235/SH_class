@@ -124,7 +124,7 @@ input[type=checkbox]{accent-color:var(--sun-dark)}
 .calendar{border-radius:.65rem;overflow:hidden}
 .calendar .weekday{background:#fff8e5;font-weight:650}
 .calendar .blank{background:#faf8f0}
-.calendar .day.active{background:#fff2cf;box-shadow:inset 0 0 0 2px var(--teal)}
+.calendar .day.active{background:#fff2cf;box-shadow:inset 0 0 0 2px #d16a24}
 .day-number{font-weight:650}
 .day small{font-weight:550}
 .calendar-alerts{margin:0;text-align:left;border-top:3px solid var(--teal)}
@@ -145,3 +145,6 @@ a,.calendar-alert-link{color:var(--teal-ink)}
 input[type=checkbox]{accent-color:var(--accent)}
 @media(hover:hover){.calendar-alerts [data-pdf]:hover,.calendar-day-content [data-pdf]:hover{background:#cceee7}}
 @media(max-width:760px){.calendar-layout{grid-template-columns:minmax(0,1fr);gap:.8rem}}
+
+.calendar .day-homework{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere;line-height:1.3;margin:.15rem 0;color:#663814}
+@media(max-width:600px){.calendar .day-homework-text{display:none}}
