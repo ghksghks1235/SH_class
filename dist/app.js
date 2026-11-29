@@ -110,14 +110,15 @@ function showError(error) {
   if (target) target.textContent = error.message;
 }
 async function calendar() {
+  const classId = classInfo.id;
   const content = app.querySelector('#student-content');
   const shownMonth = month;
   const [year,monthNumber] = shownMonth.split('-').map(Number);
   const first = new Date(year,monthNumber-1,1);
   const end = new Date(year,monthNumber,1);
   const [lessons,notices] = await Promise.all([
-    unwrap(db.from('lessons').select('*,homework(*),lesson_files(*)').eq('class_id',classInfo.id).gte('lesson_date',dateKey(first)).lt('lesson_date',dateKey(end))),
-    unwrap(db.from('notices').select('*').order('created_at',{ascending:false}))
+    unwrap(db.from('lessons').select('*,homework(*),lesson_files(*)').eq('class_id',classId).eq('published',true).gte('lesson_date',dateKey(first)).lt('lesson_date',dateKey(end))),
+    unwrap(db.from('notices').select('*,notice_classes!inner(class_id)').eq('notice_classes.class_id',classId).eq('published',true).order('created_at',{ascending:false}))
   ]);
   if (tab !== 'calendar' || month !== shownMonth || !content.isConnected) return;
   if (!selectedDay.startsWith(shownMonth)) selectedDay = lessons.map(row=>row.lesson_date).sort().at(-1) ?? dateKey(first);
@@ -145,7 +146,11 @@ const bookKey = name => name.replace(/\s+/g, '').toUpperCase();
 
 async function concepts() {
   const content = app.querySelector('#student-content');
-  const books = await unwrap(db.from('textbooks').select('*,units(*,concept_posts(*,concept_files(*)))').order('name'));
+  const books = await unwrap(db.from('textbooks')
+    .select('*,units!inner(*,concept_posts!inner(*,concept_files(*),concept_classes!inner(class_id)))')
+    .eq('units.concept_posts.published', true)
+    .eq('units.concept_posts.concept_classes.class_id', classInfo.id)
+    .order('name'));
   if (tab !== 'concept' || !content.isConnected) return;
   const posts = new Map();
   const renderPost = post => {
@@ -188,17 +193,73 @@ async function logout() {
   await db.auth.signOut({scope:'local'});
   entrance();
 }
+async function adminWorkspace() {
+  action.textContent = '로그아웃';
+  action.onclick = logout;
+  const classes = await unwrap(db.from('classes').select('id,name').is('closed_at', null).order('name'));
+  const menu = document.createElement('nav');
+  menu.id = 'student-menu';
+  menu.className = 'header-tabs';
+  menu.style.flexWrap = 'wrap';
+  menu.setAttribute('aria-label', '관리자 메뉴');
+  menu.innerHTML = `${classes.map(row => `<button type="button" data-view="${row.id}">${escape(row.name)}</button>`).join('')}
+    <button type="button" data-view="concept">개념 정리</button>
+    <button type="button" data-view="manage">자료 관리</button>`;
+  document.querySelector('#student-menu')?.remove();
+  action.before(menu);
+  let previewClass = classes[0];
+  const buttons = [...menu.querySelectorAll('button')];
+  const show = async view => {
+    for (const button of buttons) {
+      const active = button.dataset.view === view;
+      button.classList.toggle('primary', active);
+      if (active) button.setAttribute('aria-current', 'true');
+      else button.removeAttribute('aria-current');
+    }
+    tab = view === 'manage' ? 'manage' : view === 'concept' ? 'concept' : 'calendar';
+    const screen = document.createElement('div');
+    app.replaceChildren(screen);
+    if (tab === 'manage') {
+      await adminScreen({app:screen,db,unwrap,submit,escape,today,bucket});
+      return;
+    }
+    screen.innerHTML = '<section class="panel" id="student-content"></section><p class="status" id="view-status" role="status"></p>';
+    if (tab === 'calendar') {
+      previewClass = classes.find(row => row.id === view);
+      classInfo = previewClass;
+      await calendar();
+      return;
+    }
+    if (!previewClass) {
+      screen.querySelector('#student-content').textContent = '운영 중인 반이 없어.';
+      return;
+    }
+    const label = document.createElement('label');
+    label.textContent = '미리 볼 반';
+    const select = document.createElement('select');
+    for (const row of classes) select.add(new Option(row.name, row.id));
+    select.value = previewClass.id;
+    label.append(select);
+    screen.prepend(label);
+    select.onchange = () => {
+      previewClass = classes.find(row => row.id === select.value);
+      show('concept').catch(showError);
+    };
+    classInfo = previewClass;
+    await concepts();
+  };
+  for (const button of buttons) button.onclick = () => show(button.dataset.view).catch(showError);
+  await show('manage');
+}
+
 async function start() {
   const {data:{session}}=await db.auth.getSession();
   if (!session) return entrance();
-  if (await unwrap(db.rpc('is_admin'))) {
-    action.textContent='로그아웃';
-    action.onclick=logout;
-    return adminScreen({app,db,unwrap,submit,escape,today,bucket});
-  }
+  if (await unwrap(db.rpc('is_admin'))) return adminWorkspace();
   const id=await unwrap(db.rpc('current_class'));
   if (!id) return entrance();
   classInfo=await unwrap(db.from('classes').select('*').eq('id',id).single());
+  tab = 'calendar';
   await student();
 }
 entrance();
