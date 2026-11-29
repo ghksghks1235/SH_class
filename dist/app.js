@@ -271,10 +271,10 @@ async function classSchedule() {
     const extras = [1,2,3,4,5,6,0].filter(day=>!regularDays.includes(day))
       .map(day=>card(addDays(monday,(day+6)%7),true)).join('');
     if (!regular && !extras) continue;
-    weeks.push(`<section class="schedule-week${current?' current-week':''}">
-      <h2 class="schedule-range">${current?'<span>이번 주</span>':''}${dateLabel(start)}–${dateLabel(end)}</h2>
-      ${regular}${extras}
-    </section>`);
+    weeks.push(`<details class="schedule-disclosure${current?' current-week':''}"${current?' open':''}>
+      <summary class="schedule-range">${current?'<span>이번 주</span>':''}${dateLabel(start)}–${dateLabel(end)}</summary>
+      <div class="schedule-week">${regular}${extras}</div>
+    </details>`);
   }
   content.innerHTML = `<div class="schedule-screen">
     <div class="schedule-top"><div class="class-heading"><h1>${escape(classInfo.name)}</h1><p>씨앤씨 수학 수SH 선생님의 강의실입니다.</p></div>
@@ -282,7 +282,6 @@ async function classSchedule() {
         <strong>${year}년 ${monthNumber}월</strong><button type="button" data-shift="1">다음 달</button></div>
     </div>
     ${pinned.data?.length ? `<section class="schedule-notices"><h2>공지</h2><div>${pinned.data.map(row=>`<article class="record"><h3>${escape(row.title)}${row.event_date ? ` <time datetime="${row.event_date}">${dateLabel(row.event_date)}</time>` : ''}</h3>${row.body ? `<p>${escape(row.body)}</p>` : ''}</article>`).join('')}</div></section>`:''}
-    ${regularDays.length ? `<div class="schedule-week schedule-columns" aria-hidden="true"><span></span>${regularDays.map(day=>`<strong>${koreanWeekdays[day]}요일</strong>`).join('')}</div>` : ''}
     ${weeks.join('') || '<p>등록된 수업 일정이 없어.</p>'}
   </div>`;
   content.querySelectorAll('[data-shift]').forEach(button=>button.onclick=()=>{
