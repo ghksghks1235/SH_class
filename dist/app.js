@@ -217,7 +217,7 @@ function showError(error) {
   if (target) target.textContent = error.message;
 }
 
-const noticeCard = row => `<details class="record"><summary>${escape(row.title)} ${row.event_date?dateLabel(row.event_date):''}</summary><p>${escape(row.body)}</p></details>`;
+const noticeCard = row => `<div class="record"><div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:.25rem .55rem"><span class="pill">📢공지</span><strong>${escape(row.title)}</strong></div>${row.body ? `<p style="margin:0;white-space:pre-wrap">${escape(row.body)}</p>` : ''}</div>`;
 const homeworkItems = row => [...row.homework].sort((a,b)=>a.position-b.position).map(task=>`<p class="homework-line"><span class="homework-label">숙제</span> <span>${escape(task.body)}</span> ${task.due_date?`<strong>${dateLabel(task.due_date)}까지</strong>`:''}</p>`).join('');
 const fileButtons = row => [...row.lesson_files].sort((a,b)=>a.position-b.position).map(file=>`<div class="lesson-resource"><button type="button" data-pdf="${escape(file.path)}" data-name="${escape(file.name)}" aria-label="${escape(file.name)} 수업 자료 보기">수업 자료 보기</button><span>${escape(file.name)}</span></div>`).join('');
 
