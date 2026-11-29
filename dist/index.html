@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="SH Class 반별 숙제, 수업 필기, 공지와 개념 정리">
+  <title>SH Class</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header class="header"><a href="./" class="brand"><span>SH</span> Class</a><button id="session-action" type="button">관리자</button></header>
+  <main id="app"></main>
+  <template id="entrance">
+    <section class="entrance">
+      <div class="mark" aria-hidden="true">SH</div>
+      <h1>SH Class</h1>
+      <p>선생님이 알려준 반 코드를 입력해.</p>
+      <form id="join-form">
+        <label for="class-code">반 입장 코드</label>
+        <input id="class-code" name="code" required maxlength="64" spellcheck="false" autocomplete="off" autocapitalize="characters">
+        <button class="primary">우리 반 들어가기</button>
+        <p class="status" role="status"></p>
+      </form>
+    </section>
+  </template>
+  <dialog id="viewer"><header><h2 id="viewer-title">수업 필기</h2><button id="viewer-close" type="button">닫기</button></header><div id="viewer-content"></div></dialog>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
