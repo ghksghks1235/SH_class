@@ -277,7 +277,7 @@ async function classSchedule() {
     </section>`);
   }
   content.innerHTML = `<div class="schedule-screen">
-    <div class="schedule-top"><h1>수업 스케줄</h1>
+    <div class="schedule-top"><div class="class-heading"><h1>${escape(classInfo.name)}</h1><p>씨앤씨 수학 수SH 선생님의 강의실입니다.</p></div>
       <div class="schedule-month"><button type="button" data-shift="-1">이전 달</button>
         <strong>${year}년 ${monthNumber}월</strong><button type="button" data-shift="1">다음 달</button></div>
     </div>
