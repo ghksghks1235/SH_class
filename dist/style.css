@@ -1,33 +1,45 @@
-:root{font-family:Pretendard,"Malgun Gothic",sans-serif;background:#f6f7ff;color:#202042;line-height:1.55;--accent:#4938c6;--border:#dddef0}
+:root{
+  font-family:Pretendard,"Malgun Gothic",sans-serif;
+  line-height:1.55;
+  color:#34231e;
+  background:#e5f4ed;
+  --accent:#493028;
+  --mint:#c8eadb;
+  --mint-active:#a8ddc8;
+  --mint-dark:#245444;
+  --surface:#fffdf8;
+  --border:#9bbcaf;
+  --focus:#29745b;
+}
 *{box-sizing:border-box}
 body{margin:0}
 button,input,select,textarea{font:inherit}
-button{background:white;color:inherit;border:1px solid var(--border);padding:.55rem .85rem;border-radius:.6rem;cursor:pointer}
+button{background:var(--surface);color:inherit;border:1px solid var(--border);padding:.55rem .85rem;border-radius:.6rem;cursor:pointer}
 button:disabled{opacity:.55;cursor:wait}
-button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #7969f4;outline-offset:2px}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .primary{background:var(--accent);border-color:var(--accent);color:white;font-weight:700}
-.header{display:flex;align-items:center;justify-content:space-between;background:white;border-bottom:1px solid var(--border);padding:.9rem max(1rem,calc((100% - 1080px)/2))}
+.header{display:flex;align-items:center;justify-content:space-between;background:var(--surface);border-bottom:1px solid var(--border);padding:.9rem max(1rem,calc((100% - 1080px)/2))}
 .brand{font-weight:800;font-size:1.25rem;color:inherit;text-decoration:none;white-space:nowrap}.brand span{color:var(--accent)}
 main{width:min(1080px,calc(100% - 2rem));margin:2rem auto}
-.entrance,.panel{background:white;border:1px solid var(--border);border-radius:1rem;padding:clamp(1rem,4vw,2.5rem)}
+.entrance,.panel{background:var(--surface);border:1px solid var(--border);border-radius:1rem;padding:clamp(1rem,4vw,2.5rem)}
 .entrance{max-width:450px;margin:clamp(2rem,10vh,7rem) auto;text-align:center}
 .mark{display:inline-grid;place-items:center;width:3.4rem;height:3.4rem;background:var(--accent);color:white;border-radius:1rem;font-weight:900}
 h1,h2,h3,p{margin:0 0 .65rem}.entrance h1{margin-top:.6rem;font-size:2rem}
 .entrance form{text-align:left;margin-top:1.5rem}.entrance form button{width:100%}
 label{display:block;font-weight:650}
-input,select,textarea{width:100%;border:1px solid var(--border);border-radius:.55rem;padding:.55rem .65rem;color:inherit;background:white;margin:.25rem 0 .75rem}
+input,select,textarea{width:100%;border:1px solid var(--border);border-radius:.55rem;padding:.55rem .65rem;color:inherit;background:var(--surface);margin:.25rem 0 .75rem}
 input[type=checkbox]{width:auto;margin:0 .4rem 0 0}
-.status{color:#a02a43;margin:.55rem 0 0}.status:empty{display:none}
+.status{color:#96372e;margin:.55rem 0 0}.status:empty{display:none}
 .tabs,.toolbar,.actions{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;margin:0 0 1rem}
 .toolbar{justify-content:space-between}.toolbar h2{margin:0}
 .calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1px solid var(--border);border-bottom:0;border-right:0}
 .day,.weekday,.blank{min-width:0;border:0;border-right:1px solid var(--border);border-bottom:1px solid var(--border);border-radius:0;padding:.5rem;text-align:left}
-.weekday{font-size:.875rem;text-align:center;background:#eeecff}.day,.blank{min-height:5rem}.day.active{background:#ebe8ff}.day small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#4b3cb0}
+.weekday{font-size:.875rem;text-align:center;background:var(--mint)}.day,.blank{min-height:5rem}.day.active{background:var(--mint-active)}.day small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mint-dark)}
 .record{border-top:1px solid var(--border);padding:.8rem 0}.record:first-child{border-top:0}.records{margin-top:1.2rem}
-.pill{display:inline-block;border-radius:.4rem;background:#eeecff;padding:.15rem .45rem;color:#392789;font-size:.875rem}
+.pill{display:inline-block;border-radius:.4rem;background:var(--mint);padding:.15rem .45rem;color:var(--mint-dark);font-size:.875rem}
 .concept-media{display:block;width:min(100%,820px);margin:1rem auto}
 dialog{width:min(980px,calc(100% - 1rem));height:90dvh;border:1px solid var(--border);border-radius:1rem;padding:0}
-dialog::backdrop{background:#211b47b0}dialog header{display:flex;justify-content:space-between;align-items:center;padding:.7rem 1rem}dialog h2{margin:0}#viewer-content{height:calc(100% - 4rem);overflow:auto}iframe{width:100%;height:100%;border:0}
+dialog::backdrop{background:#281a16b0}dialog header{display:flex;justify-content:space-between;align-items:center;padding:.7rem 1rem}dialog h2{margin:0}#viewer-content{height:calc(100% - 4rem);overflow:auto}iframe{width:100%;height:100%;border:0}
 @media(max-width:560px){main{margin:1rem auto}.day,.blank{min-height:3rem;padding:.25rem}.day small{font-size:.7rem}.weekday{padding:.25rem}}
 
 .concept-book summary,.concept-book details summary{cursor:pointer}
@@ -45,6 +57,17 @@ dialog::backdrop{background:#211b47b0}dialog header{display:flex;justify-content
 #viewer-content:has(.pdf-stage){display:flex;flex-direction:column;overflow:hidden}
 .pdf-toolbar{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:.4rem;padding:.5rem;border-top:1px solid var(--border)}
 .pdf-toolbar [data-page]{min-width:5rem;text-align:center;font-variant-numeric:tabular-nums}
-.pdf-stage{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:12px;background:#e8e9f3}
-.pdf-stage canvas{display:block;margin-inline:auto;background:white;box-shadow:0 3px 14px #20204225}
+.pdf-stage{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:12px;background:#d8e9e0}
+.pdf-stage canvas{display:block;margin-inline:auto;background:white;box-shadow:0 3px 14px #34231e33}
 .pdf-message:not(:empty){padding:.5rem 1rem;margin:0}
+
+.header{background:#f8fffb}
+.brand span{color:var(--mint-dark)}
+.mark{background:var(--mint-active);color:var(--accent)}
+.header-tabs .primary,.tabs .primary{background:var(--mint-active);border-color:var(--mint-dark);color:var(--accent)}
+.day.active{box-shadow:inset 0 0 0 2px var(--mint-dark)}
+dialog{background:var(--surface);color:inherit}
+.pdf-toolbar{background:#f4fbf7}
+a{color:var(--mint-dark)}
+input[type=checkbox]{accent-color:var(--mint-dark)}
+@media(hover:hover){button:not(:disabled):not(.primary):hover{background:var(--mint)}}
