@@ -73,14 +73,37 @@ viewer.addEventListener('close', () => viewerContent.replaceChildren());
 async function student() {
   action.textContent = '나가기';
   action.onclick = logout;
-  app.innerHTML = `<h1>${escape(classInfo.name)}</h1><nav class="tabs"><button id="calendar-tab">캩8린더</button><button id="concept-tab">개념 정리</button></nav><section class="panel" id="student-content"></section><p class="status" id="view-status" role="status"></p>`;
+  app.innerHTML = `<details id="student-menu" class="student-menu">
+    <summary><span id="current-view"></span><span class="menu-label">메뉴</span></summary>
+    <nav aria-label="학생 메뉴">
+      <button type="button" id="calendar-tab">${escape(classInfo.name)}</button>
+      <button type="button" id="concept-tab">개념 정리</button>
+    </nav>
+  </details><section class="panel" id="student-content"></section><p class="status" id="view-status" role="status"></p>`;
+  const menu = app.querySelector('#student-menu');
+  const calendarButton = menu.querySelector('#calendar-tab');
+  const conceptButton = menu.querySelector('#concept-tab');
   const show = () => {
-    app.querySelector('#calendar-tab').classList.toggle('primary',tab==='calendar');
-    app.querySelector('#concept-tab').classList.toggle('primary',tab==='concept');
-    return (tab==='calendar' ? calendar() : concepts()).catch(showError);
+    const calendarActive = tab === 'calendar';
+    const current = calendarActive ? calendarButton : conceptButton;
+    const inactive = calendarActive ? conceptButton : calendarButton;
+    current.classList.add('primary');
+    current.setAttribute('aria-current', 'true');
+    inactive.classList.remove('primary');
+    inactive.removeAttribute('aria-current');
+    menu.querySelector('#current-view').textContent = current.textContent;
+    app.querySelector('#view-status').textContent = '';
+    app.querySelector('#student-content').replaceChildren();
+    return (calendarActive ? calendar() : concepts()).catch(showError);
   };
-  app.querySelector('#calendar-tab').onclick = () => { tab='calendar'; show(); };
-  app.querySelector('#concept-tab').onclick = () => { tab='concept'; show(); };
+  const choose = nextTab => {
+    tab = nextTab;
+    menu.open = false;
+    menu.querySelector('summary').focus();
+    return show();
+  };
+  calendarButton.onclick = () => choose('calendar');
+  conceptButton.onclick = () => choose('concept');
   await show();
 }
 function showError(error) {
@@ -118,16 +141,37 @@ async function calendar() {
   content.querySelectorAll('[data-shift]').forEach(button=>button.onclick=()=>{month=dateKey(new Date(year,monthNumber-1+Number(button.dataset.shift),1)).slice(0,7);calendar().catch(showError);});
   content.querySelectorAll('[data-pdf]').forEach(button=>button.onclick=()=>openPdf(button.dataset.pdf,button.dataset.name).catch(showError));
 }
+const firstSemesterBooks = ['1031 고급 B', '1031 고급 A'];
+const bookKey = name => name.replace(/\s+/g, '').toUpperCase();
+
 async function concepts() {
-  const content=app.querySelector('#student-content');
-  const books=await unwrap(db.from('textbooks').select('*,units(*,concept_posts(*,concept_files(*)))').order('name'));
-  if(tab!=='concept'||!content.isConnected)return;
-  content.innerHTML=books.length?books.map(book=>`<section class="record"><h2>${escape(book.name)}</h2>${book.units.sort((a,b)=>a.number-b.number).flatMap(unit=>unit.concept_posts.map(post=>`<details class="record" data-post="${post.id}"><summary>${unit.number}단원 · ${escape(post.title)}</summary><p>${escape(post.body)}</p><div class="media"></div></details>`)).join('')}</section>`).join(''):'<p>올라온 개념 정리가 없어.</p>';
-  const posts=books.flatMap(book=>book.units.flatMap(unit=>unit.concept_posts));
+  const content = app.querySelector('#student-content');
+  const books = await unwrap(db.from('textbooks').select('*,units(*,concept_posts(*,concept_files(*)))').order('name'));
+  if (tab !== 'concept' || !content.isConnected) return;
+  const posts = new Map();
+  const renderPost = post => {
+    posts.set(post.id, post);
+    return `<details class="record" data-post="${post.id}"><summary>${escape(post.title)}</summary><p>${escape(post.body)}</p><div class="media"></div></details>`;
+  };
+  const renderUnit = (number, entries) => `<details class="record"><summary>${number}단원</summary>
+    ${entries.length ? entries.map(renderPost).join('') : '<p>해당 단원 수업 후 개념 정리가 업로드 됩니다.</p>'}
+  </details>`;
+  const renderBook = (name, units) => `<details class="record concept-book"><summary>${escape(name)}</summary>${units.map(([number, entries]) => renderUnit(number, entries)).join('')}</details>`;
+  const semester = firstSemesterBooks.map(name => {
+    const matching = books.filter(book => bookKey(book.name) === bookKey(name));
+    const units = Array.from({length: 10}, (_, index) => {
+      const number = index + 1;
+      const entries = matching.flatMap(book => book.units.filter(unit => unit.number === number).flatMap(unit => unit.concept_posts));
+      return [number, entries];
+    });
+    return renderBook(name, units);
+  });
+  const otherBooks = books.filter(book => !firstSemesterBooks.some(name => bookKey(name) === bookKey(book.name)));
+  content.innerHTML = `<h2>1학기</h2>${semester.join('')}${otherBooks.length ? '<h2>다른 교재</h2>' + otherBooks.map(book => renderBook(book.name, book.units.sort((a,b)=>a.number-b.number).map(unit => [unit.number, unit.concept_posts]))).join('') : ''}`;
   content.querySelectorAll('[data-post]').forEach(details=>details.ontoggle=async()=>{
     if(!details.open || details.dataset.loaded)return;
     details.dataset.loaded='true';
-    const files=posts.find(post=>post.id===details.dataset.post).concept_files.sort((a,b)=>a.position-b.position);
+    const files=posts.get(details.dataset.post).concept_files.sort((a,b)=>a.position-b.position);
     try{
       const nodes=await Promise.all(files.map(async file=>{
         const node=document.createElement(file.kind==='video'?'video':'img');
