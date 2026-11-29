@@ -60,16 +60,124 @@ function login() {
     await start();
   });
 }
-async function openPdf(path,name) {
-  const url = await signed(path);
+const pdfLibrary = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38';
+let closeReader = () => {};
+
+async function openPdf(path, name) {
+  closeReader();
   document.querySelector('#viewer-title').textContent = name;
-  viewerContent.innerHTML = '<p style="padding:0 1rem"><a target="_blank" rel="noopener">PDF 새 창에서 열기</a></p><iframe title="수업 필기 PDF"></iframe>';
-  viewerContent.querySelector('a').href = url;
-  viewerContent.querySelector('iframe').src = url;
-  viewer.showModal();
+  viewerContent.innerHTML = `<div class="pdf-toolbar">
+    <button type="button" data-prev disabled>이전 쪽</button>
+    <span data-page role="status">불러오는 중</span>
+    <button type="button" data-next disabled>다음 쪽</button>
+    <button type="button" data-smaller aria-label="축소" disabled>−</button>
+    <button type="button" data-larger aria-label="확대" disabled>+</button>
+  </div><div class="pdf-stage" tabindex="0" aria-label="수업 필기 페이지"></div>
+  <p class="status pdf-message" role="status"></p>`;
+  const stage = viewerContent.querySelector('.pdf-stage');
+  const message = viewerContent.querySelector('.pdf-message');
+  const counter = viewerContent.querySelector('[data-page]');
+  const prev = viewerContent.querySelector('[data-prev]');
+  const next = viewerContent.querySelector('[data-next]');
+  const smaller = viewerContent.querySelector('[data-smaller]');
+  const larger = viewerContent.querySelector('[data-larger]');
+  let loadingTask;
+  let renderTask;
+  let pdf;
+  let pageNumber = 1;
+  let zoom = 1;
+  let active = true;
+  let revision = 0;
+  const resize = new ResizeObserver(() => {
+    if (pdf && active) draw();
+  });
+  closeReader = () => {
+    active = false;
+    resize.disconnect();
+    renderTask?.cancel();
+    loadingTask?.destroy().catch(() => {});
+  };
+  async function draw() {
+    const current = ++revision;
+    renderTask?.cancel();
+    counter.textContent = `${pageNumber} / ${pdf.numPages}쪽`;
+    prev.disabled = pageNumber === 1;
+    next.disabled = pageNumber === pdf.numPages;
+    smaller.disabled = zoom <= 1;
+    larger.disabled = zoom >= 2.5;
+    try {
+      const page = await pdf.getPage(pageNumber);
+      if (!active || current !== revision) return;
+      const natural = page.getViewport({scale:1});
+      const fit = Math.min(Math.max(1,stage.clientWidth-24)/natural.width, Math.max(1,stage.clientHeight-24)/natural.height);
+      const viewport = page.getViewport({scale:fit*zoom});
+      const density = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(12000000/(viewport.width*viewport.height)));
+      const canvas = document.createElement('canvas');
+      canvas.setAttribute('role','img');
+      canvas.setAttribute('aria-label', `수업 필기 ${pageNumber}쪽`);
+      canvas.width = Math.max(1, Math.floor(viewport.width*density));
+      canvas.height = Math.max(1, Math.floor(viewport.height*density));
+      canvas.style.width = `${viewport.width}px`;
+      canvas.style.height = `${viewport.height}px`;
+      renderTask = page.render({canvasContext:canvas.getContext('2d'),viewport,transform:[density,0,0,density,0,0]});
+      await renderTask.promise;
+      if (active && current === revision) {
+        stage.replaceChildren(canvas);
+        message.textContent = '';
+      }
+    } catch(error) {
+      if (active && current === revision && error.name !== 'RenderingCancelledException') {
+        message.textContent = '이 쪽을 표시하지 못했어. 다른 쪽을 열거나 다시 시도해줘.';
+      }
+    }
+  }
+  const turn = step => {
+    if (!pdf || pageNumber+step < 1 || pageNumber+step > pdf.numPages) return;
+    pageNumber += step;
+    stage.scrollTo(0,0);
+    draw();
+  };
+  prev.onclick = () => turn(-1);
+  next.onclick = () => turn(1);
+  smaller.onclick = () => { zoom = Math.max(1,zoom-.25); draw(); };
+  larger.onclick = () => { zoom = Math.min(2.5,zoom+.25); draw(); };
+  stage.onkeydown = event => {
+    if (zoom !== 1 || !['ArrowLeft','ArrowRight'].includes(event.key)) return;
+    event.preventDefault();
+    turn(event.key === 'ArrowRight' ? 1 : -1);
+  };
+  if (!viewer.open) viewer.showModal();
+  try {
+    const [library,file] = await Promise.all([
+      import(pdfLibrary + '/build/pdf.mjs'),
+      unwrap(db.storage.from(bucket).download(path))
+    ]);
+    const data = await file.arrayBuffer();
+    if (!active) return;
+    library.GlobalWorkerOptions.workerSrc = pdfLibrary + '/build/pdf.worker.mjs';
+    loadingTask = library.getDocument({data,cMapUrl:pdfLibrary+'/cmaps/',cMapPacked:true,standardFontDataUrl:pdfLibrary+'/standard_fonts/',isEvalSupported:false});
+    pdf = await loadingTask.promise;
+    if (active) resize.observe(stage);
+  } catch {
+    if (!active) return;
+    counter.textContent = '';
+    message.textContent = '수업 필기를 불러오지 못했어. 창을 닫고 다시 열어줘.';
+    try {
+      const link = document.createElement('a');
+      link.href = await signed(path);
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.textContent = 'PDF 원본 열기';
+      if (active) message.append(' ',link);
+    } catch { /* Keep the retry message if the original is unavailable. */ }
+  }
 }
 document.querySelector('#viewer-close').onclick = () => viewer.close();
-viewer.addEventListener('close', () => viewerContent.replaceChildren());
+viewer.addEventListener('close', () => {
+  if (viewer.open) return;
+  closeReader();
+  viewerContent.replaceChildren();
+});
 
 async function student() {
   action.textContent = '나가기';
