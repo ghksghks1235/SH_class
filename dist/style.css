@@ -41,3 +41,10 @@ dialog::backdrop{background:#211b47b0}dialog header{display:flex;justify-content
   .header:has(.header-tabs) #session-action{grid-column:2;grid-row:1}
   .header-tabs{grid-column:1/-1;margin:0}
 }
+
+#viewer-content:has(.pdf-stage){display:flex;flex-direction:column;overflow:hidden}
+.pdf-toolbar{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:.4rem;padding:.5rem;border-top:1px solid var(--border)}
+.pdf-toolbar [data-page]{min-width:5rem;text-align:center;font-variant-numeric:tabular-nums}
+.pdf-stage{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:12px;background:#e8e9f3}
+.pdf-stage canvas{display:block;margin-inline:auto;background:white;box-shadow:0 3px 14px #20204225}
+.pdf-message:not(:empty){padding:.5rem 1rem;margin:0}
