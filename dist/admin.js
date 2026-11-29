@@ -92,7 +92,7 @@ export async function adminScreen({app,db,unwrap,submit,escape,today,bucket}) {
     app.querySelectorAll('[data-tab]').forEach(element=>element.onclick=run(async()=>{tab=element.dataset.tab;editing=null;await render();}));
     const editor=app.querySelector('#editor');
     if(tab==='classes') {
-      editor.innerHTML=`<h2>새 반 만들기</h2><form>${field('반 이름',input('name','','required'))}${field('시작일',input('opened_on',today(),'type="date" required'))}${save}</form><h2>운영 중인 반</h2>${active.map(item=>`<div class="record" data-id="${item.id}"><strong>${escape(item.name)}</strong> ${field('입장 코드',input('class_code','','type="text" minlength="8" maxlength="64" autocomplete="off" spellcheck="false" placeholder="영문·숫자·하이픈 8자 이상"'))}${button('set-code','입장 코드 저장')}${button('close','반 종료 및 자료 삭제')}<p class="code"></p></div>`).join('')}<h2>종료한 반</h2>${classes.filter(item=>item.closed_at).map(item=>`<div class="record" data-id="${item.id}">${escape(item.name)} ${button('close','자료 정리 다시 실행')}</div>`).join('')}`;
+      editor.innerHTML=`<h2>새 반 만들기</h2><form>${field('반 이름',input('name','','required'))}${field('시작일',input('opened_on',today(),'type="date" required'))}${save}</form><h2>운영 중인 반</h2>${active.map(item=>`<div class="record" data-id="${item.id}"><strong>${escape(item.name)}</strong> ${field('입장 코드',input('class_code','','type="text" minlength="4" maxlength="64" autocomplete="off" spellcheck="false" placeholder="영문·숫자·하이픈 4자 이상"'))}${button('set-code','입장 코드 저장')}${button('close','반 종료 및 자료 삭제')}<p class="code"></p></div>`).join('')}<h2>종료한 반</h2>${classes.filter(item=>item.closed_at).map(item=>`<div class="record" data-id="${item.id}">${escape(item.name)} ${button('close','자료 정리 다시 실행')}</div>`).join('')}`;
       submit(editor.querySelector('form'),async data=>{
         const name=data.get('name').trim();
         if(!name)throw new Error('반 이름을 적어줘.');
@@ -104,7 +104,7 @@ export async function adminScreen({app,db,unwrap,submit,escape,today,bucket}) {
           const record=target.closest('.record');
           const field=record.querySelector('[name="class_code"]');
           const value=field.value.trim().toUpperCase();
-          if(!/^[A-Z0-9-]{8,64}$/.test(value))throw new Error('영문·숫자·하이픈으로 8~64자를 입력해줘.');
+          if(!/^[A-Z0-9-]{4,64}$/.test(value))throw new Error('영문·숫자·하이픈으로 4~64자를 입력해줘.');
           if(!confirm('다른 코드로 바꾸면 이 반의 학생들이 새 코드로 다시 입장해야 해. 저장할까?'))return;
           await unwrap(db.rpc('set_class_code',{target_class:record.dataset.id,input_code:value}));
           field.value='';
