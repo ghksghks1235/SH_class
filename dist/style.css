@@ -178,7 +178,6 @@ input[type=checkbox]{accent-color:var(--accent)}
 .schedule-card .homework-line strong{background:var(--red-soft);color:var(--red-ink);border-radius:.25rem;padding:.05rem .25rem}
 .schedule-card [data-pdf]{min-height:2rem;padding:.22rem .55rem;margin:.15rem .35rem .1rem 0;font-size:.85rem;font-weight:650;color:var(--red-ink);background:var(--red-soft);border-color:#e3bec6;border-radius:.4rem}
 .schedule-extra{grid-column:2/-1}
-.schedule-empty{color:#505761;font-size:.9rem;margin:0}
 @media(max-width:700px){
   .schedule-top{gap:.55rem}
   .schedule-top h1{width:100%}
@@ -192,3 +191,10 @@ input[type=checkbox]{accent-color:var(--accent)}
 .schedule-notices h3{font-size:.95rem;margin:0;overflow-wrap:anywhere}
 .schedule-notices time{font-size:.85rem;font-weight:500;color:#505761}
 .schedule-notices p{margin:.25rem 0 0}
+
+.schedule-notices .record h3,.schedule-notices .record p{display:inline;margin:0}
+.schedule-notices .record p{white-space:normal}
+.schedule-notices .record p::before{content:" · ";color:#69717b}
+.lesson-resource{display:flex;align-items:baseline;flex-wrap:wrap;gap:.25rem .4rem;font-size:.9rem}
+.lesson-resource button{flex:none}
+.lesson-resource span{min-width:0;overflow-wrap:anywhere}
