@@ -1,0 +1,212 @@
+export async function adminScreen({app,db,unwrap,submit,escape,today,bucket}) {
+  let tab='lessons';
+  let editing;
+  const storage=db.storage.from(bucket);
+  const query=(table)=>db.from(table);
+  const get=(table,columns='*')=>unwrap(query(table).select(columns));
+  const remove=(table,column,value)=>unwrap(query(table).delete().eq(column,value));
+  const insert=(table,value)=>unwrap(query(table).insert(value));
+  const upsert=(table,value)=>unwrap(query(table).upsert(value));
+  const field=(label,body)=>`<label>${label}${body}</label>`;
+  const input=(name,value='',extra='')=>`<input name="${name}" value="${escape(value)}" ${extra}>`;
+  const area=(name,value='')=>`<textarea name="${name}" rows="3">${escape(value)}</textarea>`;
+  const button=(name,label)=>`<button type="button" data-action="${name}">${label}</button>`;
+  const save='<button class="primary" type="submit">저장</button><p class="status" role="status"></p>';
+  const published=(row)=>field('학생에게 공개',` <input type="checkbox" name="published" ${row?.published===false?'':'checked'}>`);
+  const status=()=>app.querySelector('#admin-status');
+  const tabs={lessons:'수업 기록',notices:'공지',concept_posts:'개념 정리',classes:'반 관리'};
+
+  async function upload(files,prefix,position=0) {
+    const added=[];
+    try {
+      for(const file of files) {
+        const ext=file.name.split('.').at(-1).toLowerCase();
+        if(!['pdf','png','jpg','jpeg','webp','gif','mp4','webm','mov'].includes(ext)) throw new Error('PDF, 이미지 또는 영상 파일을 골라줘.');
+        const path=`${prefix}/${crypto.randomUUID()}.${ext}`;
+        await unwrap(storage.upload(path,file));
+        added.push({path,name:file.name,position:position+added.length});
+      }
+      return added;
+    } catch(error) {
+      if(added.length) await storage.remove(added.map(file=>file.path));
+      throw error;
+    }
+  }
+  async function saveFiles(table,key,id,files,prefix,offset) {
+    const added=await upload(files,prefix,offset);
+    if(!added.length)return;
+    try{
+      await insert(table,added.map((file,index)=>({
+        ...file,[key]:id,...(table==='concept_files'?{kind:files[index].type.startsWith('video/') || /\.(mp4|webm|mov)$/i.test(file.name)?'video':'image'}:{})
+      })));
+    }catch(error){
+      await storage.remove(added.map(file=>file.path));
+      throw error;
+    }
+  }
+  async function removeFiles(table,files){
+    if(!files.length)return;
+    await unwrap(storage.remove(files.map(file=>file.path)));
+    await unwrap(query(table).delete().in('path',files.map(file=>file.path)));
+  }
+  function run(handler) {
+    return async event=>{
+      const target=event.currentTarget;
+      target.disabled=true;
+      status().textContent='';
+      try{await handler(target);}
+      catch(error){status().textContent=error.message;}
+      finally{target.disabled=false;}
+    };
+  }
+  function setupButtons(root,handlers) {
+    root.querySelectorAll('[data-action]').forEach(element=>element.onclick=run(handlers[element.dataset.action]));
+  }
+  function list(rows,caption){
+    return rows.map(row=>`<div class="record">${escape(caption(row))} <button data-action="edit" data-id="${row.id}" type="button">수정</button></div>`).join('');
+  }
+  function audience(classes,selected){
+    return `<fieldset><legend>공개할 반</legend>${classes.map(row=>field(escape(row.name),` <input type="checkbox" name="class_id" value="${row.id}" ${selected.includes(row.id)?'checked':''}>`)).join('')}</fieldset>`;
+  }
+  async function syncAudience(table,key,id,selected,prior) {
+    const added=selected.filter(value=>!prior.includes(value));
+    const dropped=prior.filter(value=>!selected.includes(value));
+    if(added.length) await insert(table,added.map(class_id=>({[key]:id,class_id})));
+    if(dropped.length) await unwrap(query(table).delete().eq(key,id).in('class_id',dropped));
+  }
+  function attachments(files){
+    return files.length?`<fieldset><legend>기존 파일에서 삭제할 항목</legend>${files.map(file=>field(escape(file.name),` <input type="checkbox" name="remove_file" value="${escape(file.path)}">`)).join('')}</fieldset>`:'';
+  }
+  async function render() {
+    const config={
+      lessons:'*,homework(*),lesson_files(*)',
+      notices:'*,notice_classes(*)',
+      concept_posts:'*,concept_classes(*),concept_files(*),units(*,textbooks(*))',
+      classes:'*',
+    };
+    const classes=await get('classes');
+    const active=classes.filter(row=>!row.closed_at);
+    const rows=tab==='classes'?classes:await get(tab,config[tab]);
+    const row=rows.find(item=>item.id===editing);
+    app.innerHTML=`<h1>SH Class 관리자</h1><nav class="tabs">${Object.entries(tabs).map(([key,label])=>`<button type="button" class="${tab===key?'primary':''}" data-tab="${key}">${label}</button>`).join('')}</nav><p class="status" id="admin-status" role="status"></p><section class="panel" id="editor"></section>`;
+    app.querySelectorAll('[data-tab]').forEach(element=>element.onclick=run(async()=>{tab=element.dataset.tab;editing=null;await render();}));
+    const editor=app.querySelector('#editor');
+    if(tab==='classes') {
+      editor.innerHTML=`<h2>새 반 만들기</h2><form>${field('반 이름',input('name','','required'))}${field('시작일',input('opened_on',today(),'type="date" required'))}${save}</form><h2>운영 중인 반</h2>${active.map(item=>`<div class="record" data-id="${item.id}"><strong>${escape(item.name)}</strong> ${button('rotate','입장 코드 발급')}${button('close','반 종료 및 자료 삭제')}<p class="code"></p></div>`).join('')}<h2>종료한 반</h2>${classes.filter(item=>item.closed_at).map(item=>`<div class="record" data-id="${item.id}">${escape(item.name)} ${button('close','자료 정리 다시 실행')}</div>`).join('')}`;
+      submit(editor.querySelector('form'),async data=>{
+        const name=data.get('name').trim();
+        if(!name)throw new Error('반 이름을 적어줘.');
+        await insert('classes',{name,opened_on:data.get('opened_on')});
+        await render();
+      });
+      setupButtons(editor,{
+        rotate:async target=>{
+          if(!confirm('새 입장 코드를 발급하면 이전 코드와 접속 권한이 만료돼. 발급할까?'))return;
+          target.closest('.record').querySelector('.code').textContent=await unwrap(db.rpc('rotate_class_code',{target_class:target.closest('.record').dataset.id}));
+        },
+        close:async target=>{
+          if(!confirm('이 반의 숙제, 수업 PDF와 공지가 삭제돼. 정리할까?'))return;
+          const id=target.closest('.record').dataset.id;
+          await unwrap(query('classes').update({closed_at:new Date().toISOString()}).eq('id',id).is('closed_at',null));
+          const lessons=await unwrap(query('lessons').select('id,lesson_files(*)').eq('class_id',id));
+          await removeFiles('lesson_files',lessons.flatMap(lesson=>lesson.lesson_files));
+          await remove('lessons','class_id',id);
+          await unwrap(db.rpc('clear_class_links',{target_class:id}));
+          await render();
+        }
+      });
+      return;
+    }
+    const headings={lessons:'수업 기록',notices:'공지',concept_posts:'개념 정리'};
+    let body;
+    let caption;
+    if(tab==='lessons') {
+      caption=item=>`${classes.find(c=>c.id===item.class_id)?.name ?? ''} · ${item.lesson_date} · ${item.kind}`;
+      const tasks=[...(row?.homework??[])].sort((a,b)=>a.position-b.position);
+      body=`${field('반',`<select name="class_id" required><option value="">반 선택</option>${active.map(item=>`<option value="${item.id}" ${item.id===row?.class_id?'selected':''}>${escape(item.name)}</option>`).join('')}</select>`)}
+        ${field('수업 날짜',input('lesson_date',row?.lesson_date??today(),'type="date" required'))}
+        ${field('수업 구분','<select name="kind" required><option value="">선택</option><option>현행</option><option>창의</option></select>')}
+        <div id="tasks">${(tasks.length?tasks:[{}]).map(task=>taskRow(task)).join('')}</div>${button('add-task','숙제 추가')}
+        ${field('수업 필기 PDF',input('files','','type="file" accept="application/pdf,.pdf" multiple'))}${attachments(row?.lesson_files??[])}`;
+    } else if(tab==='notices') {
+      caption=item=>`${item.kind} · ${item.title}${item.event_date?' · '+item.event_date:''}`;
+      body=`${field('제목',input('title',row?.title,'required'))}${field('공지 종류',`<select name="kind"><option>일반</option><option ${row?.kind==='평가'?'selected':''}>평가</option></select>`)}${field('일정 날짜',input('event_date',row?.event_date,'type="date"'))}${field('본문',area('body',row?.body))}${audience(active,row?.notice_classes.map(link=>link.class_id)??[])}`;
+    } else {
+      caption=item=>`${item.units.textbooks.name} · ${item.units.number}단원 · ${item.title}`;
+      const books=await get('textbooks');
+      body=`${field('교재명',input('book',row?.units.textbooks.name,'required list="books"'))}<datalist id="books">${books.map(book=>`<option value="${escape(book.name)}"></option>`).join('')}</datalist>${field('단원 번호',input('unit',row?.units.number,'type="number" min="1" required'))}
+        ${field('제목',input('title',row?.title,'placeholder="비워두면 단원 번호로 제목을 만들어요"'))}${field('설명',area('body',row?.body))}
+        ${field('이미지와 설명 영상',input('files','','type="file" accept="image/*,video/*" multiple'))}${attachments(row?.concept_files??[])}${audience(active,row?.concept_classes.map(link=>link.class_id)??[])}`;
+    }
+    editor.innerHTML=`<h2>${headings[tab]} ${row?'수정':'올리기'}</h2><form>${body}${published(row)}${save}</form>
+      ${row?button('new','새 글 작성')+button('delete','이 글 삭제'):''}<h2>등록한 글</h2>${list(rows,caption)}`;
+    const form=editor.querySelector('form');
+    if(tab==='lessons') {
+      const applyKind=()=>{
+        const weekday=new Date(form.elements.lesson_date.value+'T00:00:00').getDay();
+        form.elements.kind.value=weekday===1||weekday===2?'현행':weekday===3||weekday===4?'창의':'';
+      };
+      if(row)form.elements.kind.value=row.kind;
+      else applyKind();
+      form.elements.lesson_date.onchange=applyKind;
+      editor.querySelector('#tasks').onclick=event=>{
+        if(event.target.matches('[data-remove-task]'))event.target.closest('.record').remove();
+      };
+    }
+    setupButtons(editor,{
+      'add-task':()=>editor.querySelector('#tasks').insertAdjacentHTML('beforeend',taskRow({})),
+      edit:async target=>{editing=target.dataset.id;await render();},
+      new:async()=>{editing=null;await render();},
+      delete:async()=>{
+        if(!confirm('이 글을 삭제할까?'))return;
+        if(tab==='lessons')await removeFiles('lesson_files',row.lesson_files);
+        if(tab==='concept_posts')await removeFiles('concept_files',row.concept_files);
+        await remove(tab,'id',row.id);
+        editing=null;
+        await render();
+      },
+    });
+    submit(form,async data=>{
+      const id=row?.id??crypto.randomUUID();
+      const visible=data.has('published');
+      const files=data.getAll('files').filter(file=>file.size);
+      const removePaths=data.getAll('remove_file');
+      if(tab==='lessons') {
+        const dates=data.getAll('due');
+        const tasks=data.getAll('task').map((text,position)=>({lesson_id:id,body:text.trim(),due_date:dates[position]||null,position})).filter(task=>task.body);
+        const existing=row?.lesson_files??[];
+        if(!tasks.length&&!files.length&&!existing.some(file=>!removePaths.includes(file.path)))throw new Error('숙제나 PDF를 하나 이상 넣어줘.');
+        await upsert(tab,{id,class_id:data.get('class_id'),lesson_date:data.get('lesson_date'),kind:data.get('kind'),published:false});
+        await saveFiles('lesson_files','lesson_id',id,files,`lessons/${id}`,Math.max(-1,...existing.map(file=>file.position))+1);
+        await removeFiles('lesson_files',existing.filter(file=>removePaths.includes(file.path)));
+        await unwrap(db.rpc('save_homework',{target_lesson:id,tasks}));
+      } else if(tab==='notices') {
+        if(data.get('kind')==='평가'&&!data.get('event_date'))throw new Error('평가 날짜를 골라줘.');
+        const selected=data.getAll('class_id');
+        if(visible&&!selected.length)throw new Error('공개할 반을 골라줘.');
+        await upsert(tab,{id,title:data.get('title').trim(),body:data.get('body'),kind:data.get('kind'),event_date:data.get('event_date')||null,published:false});
+        await syncAudience('notice_classes','notice_id',id,selected,row?.notice_classes.map(link=>link.class_id)??[]);
+      } else {
+        const bookName=data.get('book').trim();
+        if(!bookName)throw new Error('교재명을 적어줘.');
+        const selected=data.getAll('class_id');
+        if(visible&&!selected.length)throw new Error('공개할 반을 골라줘.');
+        const book=await unwrap(query('textbooks').upsert({name:bookName},{onConflict:'name'}).select().single());
+        const number=Number(data.get('unit'));
+        const unit=await unwrap(query('units').upsert({textbook_id:book.id,number},{onConflict:'textbook_id,number'}).select().single());
+        const existing=row?.concept_files??[];
+        await upsert(tab,{id,unit_id:unit.id,title:data.get('title').trim()||`${number}단원 개념 정리`,body:data.get('body'),published:false});
+        await saveFiles('concept_files','post_id',id,files,`concepts/${id}`,Math.max(-1,...existing.map(file=>file.position))+1);
+        await removeFiles('concept_files',existing.filter(file=>removePaths.includes(file.path)));
+        await syncAudience('concept_classes','post_id',id,selected,row?.concept_classes.map(link=>link.class_id)??[]);
+      }
+      if(visible) await unwrap(query(tab).update({published:true}).eq('id',id));
+      editing=id;
+      await render();
+    });
+  }
+  function taskRow(task){
+    return `<div class="record">${field('숙제',input('task',task.body))}${field('기한',input('due',task.due_date,'type="date"'))}<button type="button" data-remove-task>숙제 줄 삭제</button></div>`;
+  }
+  await render();
+}
