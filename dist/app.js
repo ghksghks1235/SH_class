@@ -244,13 +244,13 @@ async function calendar() {
     const key=dateKey(date);
     const entries=lessons.filter(row=>row.lesson_date===key);
     const events=notices.filter(row=>row.event_date===key);
+    const tasks = entries.flatMap(row => [...row.homework].sort((a,b)=>a.position-b.position));
     const summary = [
-      entries.some(row => row.homework.length) ? '숙제' : '',
       entries.some(row => row.lesson_files.length) ? '필기' : '',
       events.some(row => row.kind === '평가') ? '평가' : '',
       events.some(row => row.kind !== '평가') ? '공지' : ''
     ].filter(Boolean);
-    dayButtons.push(`<button class="day ${key===selectedDay?'active':''}" data-day="${key}"><span class="day-number">${date.getDate()}</span>${summary.map(item=>`<small>${escape(item)}</small>`).join('')}</button>`);
+    dayButtons.push(`<button class="day ${key===selectedDay?'active':''}" data-day="${key}"><span class="day-number">${date.getDate()}</span>${tasks.length ? `<small class="day-homework"><strong>숙제${tasks.length > 1 ? ` ${tasks.length}건` : ''}</strong><span class="day-homework-text"> ${escape(tasks.map(task=>task.body).join(' · '))}</span></small>` : ''}${summary.map(item=>`<small>${escape(item)}</small>`).join('')}</button>`);
   }
   const noticeCard = row => `<details class="record"><summary>${escape(row.title)} ${row.event_date?dateLabel(row.event_date):''}</summary><p>${escape(row.body)}</p></details>`;
   const homeworkItems = row => [...row.homework].sort((a,b)=>a.position-b.position).map(task=>`<p class="homework-line"><span class="homework-label">숙제</span> <span>${escape(task.body)}</span> ${task.due_date?`<strong>${dateLabel(task.due_date)}까지</strong>`:''}</p>`).join('');
