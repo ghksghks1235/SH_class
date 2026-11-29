@@ -253,13 +253,13 @@ async function calendar() {
     dayButtons.push(`<button class="day ${key===selectedDay?'active':''}" data-day="${key}"><span class="day-number">${date.getDate()}</span>${summary.map(item=>`<small>${escape(item)}</small>`).join('')}</button>`);
   }
   const noticeCard = row => `<details class="record"><summary>${escape(row.title)} ${row.event_date?dateLabel(row.event_date):''}</summary><p>${escape(row.body)}</p></details>`;
-  const homeworkItems = row => [...row.homework].sort((a,b)=>a.position-b.position).map(task=>`<p>숙제 · ${escape(task.body)} ${task.due_date?`<strong>${dateLabel(task.due_date)}까지</strong>`:''}</p>`).join('');
-  const fileButtons = row => [...row.lesson_files].sort((a,b)=>a.position-b.position).map(file=>`<button type="button" data-pdf="${escape(file.path)}" data-name="${escape(file.name)}" aria-label="${escape(file.name)} 수업 필기 보기">수업 필기 보기</button>`).join('');
+  const homeworkItems = row => [...row.homework].sort((a,b)=>a.position-b.position).map(task=>`<p class="homework-line"><span class="homework-label">숙제</span> <span>${escape(task.body)}</span> ${task.due_date?`<strong>${dateLabel(task.due_date)}까지</strong>`:''}</p>`).join('');
+  const fileButtons = row => [...row.lesson_files].sort((a,b)=>a.position-b.position).map(file=>`<button type="button" data-pdf="${escape(file.path)}" data-name="${escape(file.name)}" aria-label="${escape(file.name)} 수업 자료 보기">수업 자료 보기</button>`).join('');
   const lessonCard = row => `<div class="record"><span class="pill">${escape(row.kind)}</span>${homeworkItems(row)}${fileButtons(row)}</div>`;
   const alerts = [
     ...alertLessons.map(row => ({
       sortDate: row.created_at ?? row.lesson_date,
-      html: `<div class="record"><h3>${dateLabel(row.lesson_date)}</h3><span class="pill">${escape(row.kind)}</span>${homeworkItems(row)}${fileButtons(row)}</div>`
+      html: `<div class="record"><div class="alert-meta"><h3>${dateLabel(row.lesson_date)}</h3><span class="pill">${escape(row.kind)}</span></div>${homeworkItems(row)}${fileButtons(row)}</div>`
     })),
     ...alertNotices.map(row => ({sortDate:row.created_at,html:noticeCard(row)}))
   ].sort((a,b)=>b.sortDate.localeCompare(a.sortDate)).map(row=>row.html).join('');
@@ -268,7 +268,7 @@ async function calendar() {
     <div class="toolbar"><button data-shift="-1">이전 달</button><h2>${year}년 ${monthNumber}월</h2><button data-shift="1">다음 달</button></div>
     <div class="calendar">${[...'일월화수목금토'].map(day=>`<div class="weekday">${day}</div>`).join('')}${'<div class="blank"></div>'.repeat(first.getDay())}${dayButtons.join('')}</div>
     </section><section class="calendar-alerts" aria-labelledby="calendar-alerts-title">
-      <h2 id="calendar-alerts-title">📢알림사항</h2>
+      <h2 id="calendar-alerts-title">📢 알림사항</h2>
       ${alerts || '<p>등록된 알림사항이 없어.</p>'}
     </section></div>
     <dialog class="calendar-day-dialog" aria-labelledby="calendar-day-title">
