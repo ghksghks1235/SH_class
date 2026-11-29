@@ -1,15 +1,15 @@
 :root{
   font-family:Pretendard,"Malgun Gothic",sans-serif;
   line-height:1.55;
-  color:#34231e;
-  background:#e5f4ed;
-  --accent:#493028;
-  --mint:#c8eadb;
-  --mint-active:#a8ddc8;
-  --mint-dark:#245444;
-  --surface:#fffdf8;
-  --border:#9bbcaf;
-  --focus:#29745b;
+  color:#3b281e;
+  background:#fff3d3;
+  --accent:#a13d0a;
+  --sun:#ffebac;
+  --sun-active:#ffd278;
+  --sun-dark:#873908;
+  --surface:#fffdf6;
+  --border:#d7b684;
+  --focus:#a94a12;
 }
 *{box-sizing:border-box}
 body{margin:0}
@@ -34,9 +34,9 @@ input[type=checkbox]{width:auto;margin:0 .4rem 0 0}
 .toolbar{justify-content:space-between}.toolbar h2{margin:0}
 .calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1px solid var(--border);border-bottom:0;border-right:0}
 .day,.weekday,.blank{min-width:0;border:0;border-right:1px solid var(--border);border-bottom:1px solid var(--border);border-radius:0;padding:.5rem;text-align:left}
-.weekday{font-size:.875rem;text-align:center;background:var(--mint)}.day,.blank{min-height:5rem}.day.active{background:var(--mint-active)}.day small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mint-dark)}
+.weekday{font-size:.875rem;text-align:center;background:var(--sun)}.day,.blank{min-height:5rem}.day.active{background:var(--sun-active)}.day small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--sun-dark)}
 .record{border-top:1px solid var(--border);padding:.8rem 0}.record:first-child{border-top:0}.records{margin-top:1.2rem}
-.pill{display:inline-block;border-radius:.4rem;background:var(--mint);padding:.15rem .45rem;color:var(--mint-dark);font-size:.875rem}
+.pill{display:inline-block;border-radius:.4rem;background:var(--sun);padding:.15rem .45rem;color:var(--sun-dark);font-size:.875rem}
 .concept-media{display:block;width:min(100%,820px);margin:1rem auto}
 dialog{width:min(980px,calc(100% - 1rem));height:90dvh;border:1px solid var(--border);border-radius:1rem;padding:0}
 dialog::backdrop{background:#281a16b0}dialog header{display:flex;justify-content:space-between;align-items:center;padding:.7rem 1rem}dialog h2{margin:0}#viewer-content{height:calc(100% - 4rem);overflow:auto}iframe{width:100%;height:100%;border:0}
@@ -57,17 +57,17 @@ dialog::backdrop{background:#281a16b0}dialog header{display:flex;justify-content
 #viewer-content:has(.pdf-stage){display:flex;flex-direction:column;overflow:hidden}
 .pdf-toolbar{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:.4rem;padding:.5rem;border-top:1px solid var(--border)}
 .pdf-toolbar [data-page]{min-width:5rem;text-align:center;font-variant-numeric:tabular-nums}
-.pdf-stage{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:12px;background:#d8e9e0}
-.pdf-stage canvas{display:block;margin-inline:auto;background:white;box-shadow:0 3px 14px #34231e33}
+.pdf-stage{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:12px;background:#f1e2c8}
+.pdf-stage canvas{display:block;margin-inline:auto;background:white;box-shadow:0 3px 14px #3b281e33}
 .pdf-message:not(:empty){padding:.5rem 1rem;margin:0}
 
-.header{background:#f8fffb}
-.brand span{color:var(--mint-dark)}
-.mark{background:var(--mint-active);color:var(--accent)}
-.header-tabs .primary,.tabs .primary{background:var(--mint-active);border-color:var(--mint-dark);color:var(--accent)}
-.day.active{box-shadow:inset 0 0 0 2px var(--mint-dark)}
+.header{background:#fff9e9}
+.brand span{color:var(--sun-dark)}
+.mark{background:var(--sun-active);color:#3b281e}
+.header-tabs .primary,.tabs .primary{background:var(--sun-active);border-color:var(--sun-dark);color:#3b281e}
+.day.active{box-shadow:inset 0 0 0 2px var(--sun-dark)}
 dialog{background:var(--surface);color:inherit}
-.pdf-toolbar{background:#f4fbf7}
-a{color:var(--mint-dark)}
-input[type=checkbox]{accent-color:var(--mint-dark)}
-@media(hover:hover){button:not(:disabled):not(.primary):hover{background:var(--mint)}}
+.pdf-toolbar{background:#fff6df}
+a{color:var(--sun-dark)}
+input[type=checkbox]{accent-color:var(--sun-dark)}
+@media(hover:hover){button:not(:disabled):not(.primary):hover{background:var(--sun)}}
