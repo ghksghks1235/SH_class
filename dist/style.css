@@ -89,3 +89,35 @@ input[type=checkbox]{accent-color:var(--sun-dark)}
   .calendar-layout{grid-template-columns:minmax(0,1fr)}
   .calendar-alert-link{display:inline-block;margin-bottom:.6rem}
 }
+
+/* Calendar and alerts */
+:root{background:#f7f7f4;color:#302720;--surface:#fff;--border:#e6e0d8;--sun:#fff1d4}
+.header{background:var(--surface)}
+.header-tabs button{border-color:transparent}
+.header-tabs .primary{background:var(--sun);border-color:transparent;color:#763307}
+#student-content:has(.calendar-layout){background:transparent;border:0;padding:0}
+.calendar-layout{grid-template-columns:minmax(0,1fr) minmax(15rem,29%);gap:1rem}
+.calendar-main,.calendar-alerts{background:var(--surface);border:1px solid var(--border);border-radius:.9rem;padding:clamp(.75rem,2vw,1.2rem);box-shadow:0 2px 8px #30271d08}
+.calendar-main .toolbar{margin-bottom:.75rem}
+.calendar-main .toolbar h2{font-size:clamp(1rem,2vw,1.35rem);letter-spacing:-.035em}
+.calendar-main .toolbar button{font-size:.875rem;padding:.35rem .55rem}
+.calendar{overflow:hidden;border-radius:.6rem}
+.calendar .weekday{background:#faf8f3;font-weight:650}
+.calendar .blank{background:#faf9f6}
+.calendar .day.active{background:#fff6e4;box-shadow:inset 0 0 0 1px #b86a2d}
+.day-number{font-weight:650}
+.calendar-alerts{text-align:left;margin:0}
+.calendar-alerts h2{margin:0;padding:0 0 .65rem;border-bottom:1px solid var(--border);font-size:1.05rem}
+.calendar-alerts .record{padding:.8rem 0;border:0;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
+.calendar-alerts .record:last-child{padding-bottom:0;border-bottom:0}
+.alert-meta{display:flex;align-items:center;gap:.45rem;margin-bottom:.45rem}
+.alert-meta h3{margin:0;font-size:.9rem;font-variant-numeric:tabular-nums}
+.alert-meta .pill{padding:.1rem .4rem;font-size:.75rem}
+.homework-line{font-size:.9rem;margin:0 0 .45rem}
+.homework-label{font-weight:700;color:#763307;margin-inline-end:.25rem}
+.homework-line strong{display:inline-block;font-size:.8rem;color:#6d5140;margin-inline-start:.2rem}
+.calendar-alerts summary{cursor:pointer;font-size:.92rem;font-weight:650}
+.calendar-alerts p{font-size:.9rem}
+.calendar-alerts>p{margin:.7rem 0 0}
+.calendar-alerts [data-pdf],.calendar-day-content [data-pdf]{min-height:2rem;padding:.22rem .55rem;margin:.15rem .35rem .1rem 0;font-size:.8rem;font-weight:650;color:#763307;background:#fff5e3;border-color:#ecd7b7;border-radius:.4rem}
+@media(max-width:760px){.calendar-layout{grid-template-columns:minmax(0,1fr);gap:.8rem}}
