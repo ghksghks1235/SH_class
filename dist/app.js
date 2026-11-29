@@ -225,50 +225,75 @@ async function calendar() {
   const first = new Date(year,monthNumber-1,1);
   const end = new Date(year,monthNumber,1);
   const publishedLessons = () => db.from('lessons').select('*,homework(*),lesson_files(*)').eq('class_id',classId).eq('published',true);
-  const latestDate = relation => unwrap(db.from('lessons')
-    .select(`lesson_date,${relation}!inner(${relation === 'homework' ? 'id' : 'path'})`)
-    .eq('class_id',classId).eq('published',true)
-    .order('lesson_date',{ascending:false}).limit(1)).then(rows => rows[0]?.lesson_date);
-  const [lessons,notices,homeworkDate,filesDate] = await Promise.all([
+  const publishedNotices = () => db.from('notices').select('*,notice_classes!inner(class_id)')
+    .eq('notice_classes.class_id',classId).eq('published',true);
+  const pinned = async query => {
+    const {data,error} = await query.eq('show_in_alerts',true);
+    if (error && error.code !== '42703' && error.code !== 'PGRST204') throw error;
+    return data ?? [];
+  };
+  const [lessons,notices,alertLessons,alertNotices] = await Promise.all([
     unwrap(publishedLessons().gte('lesson_date',dateKey(first)).lt('lesson_date',dateKey(end))),
-    unwrap(db.from('notices').select('*,notice_classes!inner(class_id)').eq('notice_classes.class_id',classId).eq('published',true).order('created_at',{ascending:false})),
-    latestDate('homework'),
-    latestDate('lesson_files')
+    unwrap(publishedNotices().gte('event_date',dateKey(first)).lt('event_date',dateKey(end))),
+    pinned(publishedLessons()),
+    pinned(publishedNotices())
   ]);
-  const alertDates = [...new Set([homeworkDate,filesDate].filter(Boolean))];
-  const outsideMonth = alertDates.filter(date => !date.startsWith(shownMonth));
-  const olderLessons = outsideMonth.length ? await unwrap(publishedLessons().in('lesson_date',outsideMonth)) : [];
-  const alertLessons = [...lessons,...olderLessons];
   if (tab !== 'calendar' || month !== shownMonth || !content.isConnected) return;
-  if (!selectedDay.startsWith(shownMonth)) selectedDay = lessons.map(row=>row.lesson_date).sort().at(-1) ?? dateKey(first);
   const dayButtons = [];
   for(let date=new Date(first); date<end; date.setDate(date.getDate()+1)) {
     const key=dateKey(date);
     const entries=lessons.filter(row=>row.lesson_date===key);
     const events=notices.filter(row=>row.event_date===key);
-    const summary=entries.flatMap(row=>row.homework.map(task=>task.body)).concat(entries.some(row=>row.lesson_files.length)?['수업 필기']:[],events.map(row=>row.title));
+    const summary = [
+      entries.some(row => row.homework.length) ? '숙제' : '',
+      entries.some(row => row.lesson_files.length) ? '필기' : '',
+      events.some(row => row.kind === '평가') ? '평가' : '',
+      events.some(row => row.kind !== '평가') ? '공지' : ''
+    ].filter(Boolean);
     dayButtons.push(`<button class="day ${key===selectedDay?'active':''}" data-day="${key}"><span class="day-number">${date.getDate()}</span>${summary.map(item=>`<small>${escape(item)}</small>`).join('')}</button>`);
   }
-  const entries=lessons.filter(row=>row.lesson_date===selectedDay);
-  const events=notices.filter(row=>row.event_date===selectedDay);
   const noticeCard = row => `<details class="record"><summary>${escape(row.title)} ${row.event_date?dateLabel(row.event_date):''}</summary><p>${escape(row.body)}</p></details>`;
   const homeworkItems = row => [...row.homework].sort((a,b)=>a.position-b.position).map(task=>`<p>숙제 · ${escape(task.body)} ${task.due_date?`<strong>${dateLabel(task.due_date)}까지</strong>`:''}</p>`).join('');
   const fileButtons = row => [...row.lesson_files].sort((a,b)=>a.position-b.position).map(file=>`<button type="button" data-pdf="${escape(file.path)}" data-name="${escape(file.name)}" aria-label="${escape(file.name)} 수업 필기 보기">수업 필기 보기</button>`).join('');
-  const alerts = alertDates.sort().reverse().map(date => {
-    const records = alertLessons.filter(row => row.lesson_date === date).map(row =>
-      (date === homeworkDate ? homeworkItems(row) : '') + (date === filesDate ? fileButtons(row) : '')
-    ).join('');
-    return `<div class="record"><h3>${dateLabel(date)}</h3>${records}</div>`;
-  }).join('');
-  content.innerHTML = `<section class="calendar-alerts" aria-labelledby="calendar-alerts-title">
-    <h2 id="calendar-alerts-title">📢알림사항</h2>
-    ${alerts}${notices.slice(0,5).map(noticeCard).join('')}
-    ${alerts || notices.length ? '' : '<p>등록된 알림사항이 없어.</p>'}
-  </section>
+  const lessonCard = row => `<div class="record"><span class="pill">${escape(row.kind)}</span>${homeworkItems(row)}${fileButtons(row)}</div>`;
+  const alerts = [
+    ...alertLessons.map(row => ({
+      sortDate: row.created_at ?? row.lesson_date,
+      html: `<div class="record"><h3>${dateLabel(row.lesson_date)}</h3><span class="pill">${escape(row.kind)}</span>${homeworkItems(row)}${fileButtons(row)}</div>`
+    })),
+    ...alertNotices.map(row => ({sortDate:row.created_at,html:noticeCard(row)}))
+  ].sort((a,b)=>b.sortDate.localeCompare(a.sortDate)).map(row=>row.html).join('');
+  content.innerHTML = `<div class="calendar-layout"><section class="calendar-main">
+    <a class="calendar-alert-link" href="#calendar-alerts-title">📢 알림</a>
     <div class="toolbar"><button data-shift="-1">이전 달</button><h2>${year}년 ${monthNumber}월</h2><button data-shift="1">다음 달</button></div>
     <div class="calendar">${[...'일월화수목금토'].map(day=>`<div class="weekday">${day}</div>`).join('')}${'<div class="blank"></div>'.repeat(first.getDay())}${dayButtons.join('')}</div>
-    <section class="records"><h3>${dateLabel(selectedDay)}</h3>${entries.map(row=>`<div class="record"><span class="pill">${row.kind}</span>${homeworkItems(row)}${fileButtons(row)}</div>`).join('')}${events.map(noticeCard).join('')}${entries.length||events.length?'':'<p>등록된 자료가 없어.</p>'}</section>`;
-  content.querySelectorAll('[data-day]').forEach(button=>button.onclick=()=>{selectedDay=button.dataset.day;calendar().catch(showError);});
+    </section><section class="calendar-alerts" aria-labelledby="calendar-alerts-title">
+      <h2 id="calendar-alerts-title">📢알림사항</h2>
+      ${alerts || '<p>등록된 알림사항이 없어.</p>'}
+    </section></div>
+    <dialog class="calendar-day-dialog" aria-labelledby="calendar-day-title">
+      <header><h2 id="calendar-day-title"></h2><button type="button" data-close-day>닫기</button></header>
+      <div class="calendar-day-content"></div>
+    </dialog>`;
+  const details = content.querySelector('.calendar-day-dialog');
+  details.querySelector('[data-close-day]').onclick = () => details.close();
+  details.addEventListener('click', event => {
+    const button = event.target.closest('[data-pdf]');
+    if (button) {
+      details.close();
+      openPdf(button.dataset.pdf,button.dataset.name).catch(showError);
+    }
+  });
+  content.querySelectorAll('[data-day]').forEach(button=>button.onclick=()=>{
+    selectedDay = button.dataset.day;
+    content.querySelector('.day.active')?.classList.remove('active');
+    button.classList.add('active');
+    const entries = lessons.filter(row => row.lesson_date === selectedDay);
+    const events = notices.filter(row => row.event_date === selectedDay);
+    details.querySelector('#calendar-day-title').textContent = dateLabel(selectedDay);
+    details.querySelector('.calendar-day-content').innerHTML = entries.map(lessonCard).join('') + events.map(noticeCard).join('') || '<p>등록된 자료가 없어.</p>';
+    details.showModal();
+  });
   content.querySelectorAll('[data-shift]').forEach(button=>button.onclick=()=>{month=dateKey(new Date(year,monthNumber-1+Number(button.dataset.shift),1)).slice(0,7);calendar().catch(showError);});
   content.querySelectorAll('[data-pdf]').forEach(button=>button.onclick=()=>openPdf(button.dataset.pdf,button.dataset.name).catch(showError));
 }
