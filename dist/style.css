@@ -77,3 +77,15 @@ input[type=checkbox]{accent-color:var(--sun-dark)}
 .calendar>:nth-child(7n).weekday,.calendar>:nth-child(7n) .day-number{color:#2050a0}
 .calendar-alerts{margin-bottom:1.25rem;padding:1rem;border:1px solid var(--border);border-radius:.8rem;background:var(--surface)}
 .calendar-alerts [data-pdf]{margin:.2rem .4rem .2rem 0}
+
+.calendar-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(14rem,28%);gap:1rem;align-items:start}
+.calendar-alerts h2,.calendar-alerts h3{font-size:1rem;overflow-wrap:anywhere}
+.calendar-alerts p{overflow-wrap:anywhere}
+.calendar-alert-link{display:none}
+.calendar-day-dialog{width:min(540px,calc(100% - 2rem));height:auto;max-height:85dvh}
+.calendar-day-content{padding:.5rem 1rem 1rem;overflow-wrap:anywhere}
+.calendar-day-dialog header{position:sticky;top:0;background:var(--surface);border-bottom:1px solid var(--border)}
+@media(max-width:760px){
+  .calendar-layout{grid-template-columns:minmax(0,1fr)}
+  .calendar-alert-link{display:inline-block;margin-bottom:.6rem}
+}
