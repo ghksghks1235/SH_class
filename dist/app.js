@@ -108,7 +108,13 @@ async function openPdf(path, name) {
       const page = await pdf.getPage(pageNumber);
       if (!active || current !== revision) return;
       const natural = page.getViewport({scale:1});
-      const fit = Math.min(Math.max(1,stage.clientWidth-24)/natural.width, Math.max(1,stage.clientHeight-24)/natural.height);
+      const {paddingLeft,paddingRight,paddingTop,paddingBottom} = getComputedStyle(stage);
+      const availableWidth = Math.max(1,stage.clientWidth-parseFloat(paddingLeft)-parseFloat(paddingRight));
+      const availableHeight = Math.max(1,stage.clientHeight-parseFloat(paddingTop)-parseFloat(paddingBottom));
+      const widthScale = availableWidth/natural.width;
+      const fit = matchMedia('(max-width: 700px)').matches
+        ? widthScale
+        : Math.min(widthScale,availableHeight/natural.height);
       const viewport = page.getViewport({scale:fit*zoom});
       const density = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(12000000/(viewport.width*viewport.height)));
       const canvas = document.createElement('canvas');
