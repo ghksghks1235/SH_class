@@ -195,9 +195,6 @@ input[type=checkbox]{accent-color:var(--accent)}
 .schedule-notices .record h3,.schedule-notices .record p{display:inline;margin:0}
 .schedule-notices .record p{white-space:normal}
 .schedule-notices .record p::before{content:" · ";color:#69717b}
-.lesson-resource{display:flex;align-items:baseline;flex-wrap:wrap;gap:.25rem .4rem;font-size:.9rem}
-.lesson-resource button{flex:none}
-.lesson-resource span{min-width:0;overflow-wrap:anywhere}
 
 .schedule-top .class-heading{min-width:0;margin-inline-end:auto;padding-inline-start:.75rem;border-inline-start:3px solid var(--accent)}
 .schedule-top .class-heading h1{margin:0;font-size:clamp(1.65rem,4vw,2.45rem);line-height:1.15}
@@ -213,8 +210,9 @@ input[type=checkbox]{accent-color:var(--accent)}
 .schedule-disclosure .schedule-extra{grid-column:1/-1}
 @media(max-width:700px){.schedule-disclosure>.schedule-week{grid-template-columns:minmax(0,1fr)}}
 
-.lesson-resources{margin-top:.65rem;padding-top:.6rem;border-top:1px solid var(--border);display:grid;gap:.35rem}
-.schedule-card .lesson-resource{align-items:center;gap:.4rem .65rem}
-.schedule-card .lesson-resource button{min-height:2.35rem;margin:0;padding:.35rem .7rem;color:#fff;background:var(--accent);border-color:var(--accent)}
-.schedule-card .lesson-resource button:hover{background:var(--red-ink)}
-.schedule-card .lesson-resource span{font-weight:600}
+
+.lesson-resources{margin:.75rem 0;display:grid;gap:.45rem}
+.lesson-resource{display:flex;align-items:center;flex-wrap:wrap;gap:.45rem .75rem;padding:.5rem .65rem;background:var(--red-soft);border-radius:.55rem}
+.lesson-resource-description{flex:1 1 10rem;min-width:0;font-size:.9rem;font-weight:600;overflow-wrap:anywhere}
+.schedule-card .lesson-resource button{margin:0;min-height:2rem;padding:.2rem .55rem;background:var(--surface);border-color:#c67886;color:var(--red-ink)}
+.schedule-card .lesson-resource button:hover{background:#f8dce2}
