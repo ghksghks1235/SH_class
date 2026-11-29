@@ -140,7 +140,10 @@ export async function adminScreen({app,db,unwrap,submit,escape,today,bucket}) {
     } else {
       caption=item=>`${item.units.textbooks.name} · ${item.units.number}단원 · ${item.title}`;
       const books=await get('textbooks');
-      body=`${field('교재명',input('book',row?.units.textbooks.name,'required list="books"'))}<datalist id="books">${books.map(book=>`<option value="${escape(book.name)}"></option>`).join('')}</datalist>${field('단원 번호',input('unit',row?.units.number,'type="number" min="1" required'))}
+      const firstSemesterBooks=['1031 고급 B','1031 고급 A'];
+      const bookNames=[...new Set([...firstSemesterBooks,...books.map(book=>book.name)])];
+      const currentBook=row?.units.textbooks.name;
+      body=`${field('교재명',`<select name="book" required><option value="">교재 선택</option>${bookNames.map(name=>`<option value="${escape(name)}" ${name===currentBook?'selected':''}>${escape(name)}</option>`).join('')}</select>`)}${field('단원 번호',input('unit',row?.units.number,'type="number" min="1" required'))}
         ${field('제목',input('title',row?.title,'placeholder="비워두면 단원 번호로 제목을 만들어요"'))}${field('설명',area('body',row?.body))}
         ${field('이미지와 설명 영상',input('files','','type="file" accept="image/*,video/*" multiple'))}${attachments(row?.concept_files??[])}${audience(active,row?.concept_classes.map(link=>link.class_id)??[])}`;
     }
@@ -198,7 +201,7 @@ export async function adminScreen({app,db,unwrap,submit,escape,today,bucket}) {
         await syncAudience('notice_classes','notice_id',id,selected,row?.notice_classes.map(link=>link.class_id)??[]);
       } else {
         const bookName=data.get('book').trim();
-        if(!bookName)throw new Error('교재명을 적어줘.');
+        if(!bookName)throw new Error('교재를 선택해줘.');
         const selected=data.getAll('class_id');
         if(visible&&!selected.length)throw new Error('공개할 반을 골라줘.');
         const book=await unwrap(query('textbooks').upsert({name:bookName},{onConflict:'name'}).select().single());
