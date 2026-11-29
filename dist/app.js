@@ -14,6 +14,7 @@ let classInfo;
 let selectedDay = today();
 let month = selectedDay.slice(0,7);
 let tab = 'calendar';
+let classView = 'list';
 const bucket = 'sh-materials';
 const unwrap = async request => {
   const {data,error} = await request;
@@ -203,7 +204,7 @@ async function student() {
     inactive.removeAttribute('aria-current');
     app.querySelector('#view-status').textContent = '';
     app.querySelector('#student-content').replaceChildren();
-    return (calendarActive ? calendar() : concepts()).catch(showError);
+    return (calendarActive ? showClassView() : concepts()).catch(showError);
   };
   const choose = nextTab => {
     tab = nextTab;
@@ -217,6 +218,85 @@ function showError(error) {
   const target = document.querySelector('#view-status');
   if (target) target.textContent = error.message;
 }
+
+const noticeCard = row => `<details class="record"><summary>${escape(row.title)} ${row.event_date?dateLabel(row.event_date):''}</summary><p>${escape(row.body)}</p></details>`;
+const homeworkItems = row => [...row.homework].sort((a,b)=>a.position-b.position).map(task=>`<p class="homework-line"><span class="homework-label">숙제</span> <span>${escape(task.body)}</span> ${task.due_date?`<strong>${dateLabel(task.due_date)}까지</strong>`:''}</p>`).join('');
+const fileButtons = row => [...row.lesson_files].sort((a,b)=>a.position-b.position).map(file=>`<button type="button" data-pdf="${escape(file.path)}" data-name="${escape(file.name)}" aria-label="${escape(file.name)} 수업 자료 보기">수업 자료 보기</button>`).join('');
+
+function classViewTabs() {
+  return `<nav class="class-view-tabs" aria-label="수업 보기 방식">
+    <button type="button" data-class-view="list" aria-pressed="${classView === 'list'}">수업 목록</button>
+    <button type="button" data-class-view="calendar" aria-pressed="${classView === 'calendar'}">월간 달력</button>
+  </nav>`;
+}
+function bindClassViewTabs(content) {
+  content.querySelectorAll('[data-class-view]').forEach(button => {
+    button.onclick = () => {
+      if (classView === button.dataset.classView) return;
+      classView = button.dataset.classView;
+      showClassView().then(() => content.querySelector('[aria-pressed="true"]')?.focus()).catch(showError);
+    };
+  });
+}
+function showClassView() {
+  return classView === 'calendar' ? calendar() : lessonList();
+}
+const listDate = date => new Intl.DateTimeFormat('ko-KR',{weekday:'short',timeZone:'Asia/Seoul'})
+  .format(new Date(date + 'T00:00:00+09:00'));
+
+async function lessonList() {
+  const classId = classInfo.id;
+  const content = app.querySelector('#student-content');
+  const screen = document.createElement('div');
+  screen.className = 'lesson-list-screen';
+  screen.innerHTML = `${classViewTabs()}<section class="lesson-list-notices" hidden aria-label="중요 공지"></section>
+    <section class="lesson-feed" aria-label="수업 목록"></section>
+    <button type="button" class="lesson-list-more" hidden>이전 수업 더 보기</button>`;
+  content.replaceChildren(screen);
+  bindClassViewTabs(screen);
+  const feed = screen.querySelector('.lesson-feed');
+  const more = screen.querySelector('.lesson-list-more');
+  let offset = 0;
+  const pageSize = 12;
+  const loadPage = async () => {
+    more.disabled = true;
+    try {
+      const rows = await unwrap(db.from('lessons').select('*,homework(*),lesson_files(*)')
+        .eq('class_id',classId).eq('published',true)
+        .order('lesson_date',{ascending:false}).order('id').range(offset,offset+pageSize));
+      if (!screen.isConnected || classView !== 'list') return;
+      const page = rows.slice(0,pageSize);
+      const cards = page.filter(row=>row.homework.length || row.lesson_files.length);
+      feed.insertAdjacentHTML('beforeend', cards.map(row => `<article class="lesson-feed-card">
+        <header><h2><time datetime="${row.lesson_date}">${dateLabel(row.lesson_date)} (${listDate(row.lesson_date)})</time></h2>
+        <span class="pill">${escape(row.kind)}</span></header>
+        ${homeworkItems(row)}${fileButtons(row)}
+      </article>`).join(''));
+      offset += page.length;
+      more.hidden = rows.length <= pageSize;
+      if (!feed.children.length && more.hidden) feed.innerHTML = '<p>등록된 숙제나 수업 자료가 없어.</p>';
+    } finally {
+      more.disabled = false;
+    }
+  };
+  more.onclick = () => loadPage().catch(showError);
+  screen.addEventListener('click', event => {
+    const button = event.target.closest('[data-pdf]');
+    if (button) openPdf(button.dataset.pdf,button.dataset.name).catch(showError);
+  });
+  const loadNotices = async () => {
+    const {data,error} = await db.from('notices').select('*,notice_classes!inner(class_id)')
+      .eq('notice_classes.class_id',classId).eq('published',true).eq('show_in_alerts',true)
+      .order('created_at',{ascending:false});
+    if (error && !['42703','PGRST204'].includes(error.code)) throw error;
+    if (!screen.isConnected || !data?.length) return;
+    const panel = screen.querySelector('.lesson-list-notices');
+    panel.innerHTML = data.map(noticeCard).join('');
+    panel.hidden = false;
+  };
+  await Promise.all([loadPage(),loadNotices()]);
+}
+
 async function calendar() {
   const classId = classInfo.id;
   const content = app.querySelector('#student-content');
@@ -238,7 +318,7 @@ async function calendar() {
     pinned(publishedLessons()),
     pinned(publishedNotices())
   ]);
-  if (tab !== 'calendar' || month !== shownMonth || !content.isConnected) return;
+  if (tab !== 'calendar' || classView !== 'calendar' || month !== shownMonth || !content.isConnected) return;
   const dayButtons = [];
   for(let date=new Date(first); date<end; date.setDate(date.getDate()+1)) {
     const key=dateKey(date);
@@ -252,9 +332,6 @@ async function calendar() {
     ].filter(Boolean);
     dayButtons.push(`<button class="day ${key===selectedDay?'active':''}" data-day="${key}"><span class="day-number">${date.getDate()}</span>${tasks.length ? `<small class="day-homework"><strong>숙제${tasks.length > 1 ? ` ${tasks.length}건` : ''}</strong><span class="day-homework-text"> ${escape(tasks.map(task=>task.body).join(' · '))}</span></small>` : ''}${summary.map(item=>`<small>${escape(item)}</small>`).join('')}</button>`);
   }
-  const noticeCard = row => `<details class="record"><summary>${escape(row.title)} ${row.event_date?dateLabel(row.event_date):''}</summary><p>${escape(row.body)}</p></details>`;
-  const homeworkItems = row => [...row.homework].sort((a,b)=>a.position-b.position).map(task=>`<p class="homework-line"><span class="homework-label">숙제</span> <span>${escape(task.body)}</span> ${task.due_date?`<strong>${dateLabel(task.due_date)}까지</strong>`:''}</p>`).join('');
-  const fileButtons = row => [...row.lesson_files].sort((a,b)=>a.position-b.position).map(file=>`<button type="button" data-pdf="${escape(file.path)}" data-name="${escape(file.name)}" aria-label="${escape(file.name)} 수업 자료 보기">수업 자료 보기</button>`).join('');
   const lessonCard = row => `<div class="record"><span class="pill">${escape(row.kind)}</span>${homeworkItems(row)}${fileButtons(row)}</div>`;
   const alerts = [
     ...alertLessons.map(row => ({
@@ -263,7 +340,7 @@ async function calendar() {
     })),
     ...alertNotices.map(row => ({sortDate:row.created_at,html:noticeCard(row)}))
   ].sort((a,b)=>b.sortDate.localeCompare(a.sortDate)).map(row=>row.html).join('');
-  content.innerHTML = `<div class="calendar-layout"><section class="calendar-main">
+  content.innerHTML = `${classViewTabs()}<div class="calendar-layout"><section class="calendar-main">
     <a class="calendar-alert-link" href="#calendar-alerts-title">📢 알림</a>
     <div class="toolbar"><button data-shift="-1">이전 달</button><h2>${year}년 ${monthNumber}월</h2><button data-shift="1">다음 달</button></div>
     <div class="calendar">${[...'일월화수목금토'].map(day=>`<div class="weekday">${day}</div>`).join('')}${'<div class="blank"></div>'.repeat(first.getDay())}${dayButtons.join('')}</div>
@@ -275,6 +352,7 @@ async function calendar() {
       <header><h2 id="calendar-day-title"></h2><button type="button" data-close-day>닫기</button></header>
       <div class="calendar-day-content"></div>
     </dialog>`;
+  bindClassViewTabs(content);
   const details = content.querySelector('.calendar-day-dialog');
   details.querySelector('[data-close-day]').onclick = () => details.close();
   details.addEventListener('click', event => {
@@ -383,7 +461,7 @@ async function adminWorkspace() {
     if (tab === 'calendar') {
       previewClass = classes.find(row => row.id === view);
       classInfo = previewClass;
-      await calendar();
+      await showClassView();
       return;
     }
     if (!previewClass) {
