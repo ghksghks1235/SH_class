@@ -219,7 +219,10 @@ function showError(error) {
 
 const noticeCard = row => `<div class="record"><div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:.25rem .55rem"><span class="pill">📢공지</span><strong>${escape(row.title)}</strong></div>${row.body ? `<p style="margin:0;white-space:pre-wrap">${escape(row.body)}</p>` : ''}</div>`;
 const homeworkItems = row => [...row.homework].sort((a,b)=>a.position-b.position).map(task=>`<p class="homework-line"><span class="homework-label">숙제</span> <span>${escape(task.body)}</span> ${task.due_date?`<strong>${dateLabel(task.due_date)}까지</strong>`:''}</p>`).join('');
-const fileButtons = row => row.lesson_files.length ? `<div class="lesson-resources">${[...row.lesson_files].sort((a,b)=>a.position-b.position).map(file=>`<div class="lesson-resource"><button type="button" data-pdf="${escape(file.path)}" data-name="${escape(file.description || '수업 자료')}" aria-label="수업 자료 보기${file.description ? ': '+escape(file.description) : ''}">수업 자료 보기</button>${file.description ? `<span>${escape(file.description)}</span>` : ''}</div>`).join('')}</div>` : '';
+const fileButtons = row => row.lesson_files.length ? `<div class="lesson-resources">${[...row.lesson_files].sort((a,b)=>a.position-b.position).map(file=>`<div class="lesson-resource">
+  ${file.description ? `<span class="lesson-resource-description"><span aria-hidden="true">📄</span> ${escape(file.description)}</span>` : ''}
+  <button type="button" data-pdf="${escape(file.path)}" data-name="${escape(file.description || '수업 자료')}" aria-label="수업 자료 보기${file.description ? ': '+escape(file.description) : ''}">수업 자료 보기</button>
+</div>`).join('')}</div>` : '';
 
 const regularClassDays = {'6MS3':[1,3], '6TS1':[2,4]};
 const koreanWeekdays = [...'일월화수목금토'];
