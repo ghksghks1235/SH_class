@@ -13,7 +13,6 @@ let db;
 let classInfo;
 let month = today().slice(0,7);
 let tab = 'calendar';
-let classView = 'list';
 const bucket = 'sh-materials';
 const unwrap = async request => {
   const {data,error} = await request;
@@ -203,7 +202,7 @@ async function student() {
     inactive.removeAttribute('aria-current');
     app.querySelector('#view-status').textContent = '';
     app.querySelector('#student-content').replaceChildren();
-    return (calendarActive ? showClassView() : concepts()).catch(showError);
+    return (calendarActive ? classSchedule() : concepts()).catch(showError);
   };
   const choose = nextTab => {
     tab = nextTab;
@@ -221,80 +220,6 @@ function showError(error) {
 const noticeCard = row => `<details class="record"><summary>${escape(row.title)} ${row.event_date?dateLabel(row.event_date):''}</summary><p>${escape(row.body)}</p></details>`;
 const homeworkItems = row => [...row.homework].sort((a,b)=>a.position-b.position).map(task=>`<p class="homework-line"><span class="homework-label">숙제</span> <span>${escape(task.body)}</span> ${task.due_date?`<strong>${dateLabel(task.due_date)}까지</strong>`:''}</p>`).join('');
 const fileButtons = row => [...row.lesson_files].sort((a,b)=>a.position-b.position).map(file=>`<button type="button" data-pdf="${escape(file.path)}" data-name="${escape(file.name)}" aria-label="${escape(file.name)} 수업 자료 보기">수업 자료 보기</button>`).join('');
-
-function classViewTabs() {
-  return `<nav class="class-view-tabs" aria-label="수업 보기 방식">
-    <button type="button" data-class-view="list" aria-pressed="${classView === 'list'}">수업 목록</button>
-    <button type="button" data-class-view="schedule" aria-pressed="${classView === 'schedule'}">수업 스케줄</button>
-  </nav>`;
-}
-function bindClassViewTabs(content) {
-  content.querySelectorAll('[data-class-view]').forEach(button => {
-    button.onclick = () => {
-      if (classView === button.dataset.classView) return;
-      classView = button.dataset.classView;
-      showClassView().then(() => content.querySelector('[aria-pressed="true"]')?.focus()).catch(showError);
-    };
-  });
-}
-function showClassView() {
-  return classView === 'schedule' ? classSchedule() : lessonList();
-}
-const listDate = date => new Intl.DateTimeFormat('ko-KR',{weekday:'short',timeZone:'Asia/Seoul'})
-  .format(new Date(date + 'T00:00:00+09:00'));
-
-async function lessonList() {
-  const classId = classInfo.id;
-  const content = app.querySelector('#student-content');
-  const screen = document.createElement('div');
-  screen.className = 'lesson-list-screen';
-  screen.innerHTML = `${classViewTabs()}<section class="lesson-list-notices" hidden aria-label="중요 공지"></section>
-    <section class="lesson-feed" aria-label="수업 목록"></section>
-    <button type="button" class="lesson-list-more" hidden>이전 수업 더 보기</button>`;
-  content.replaceChildren(screen);
-  bindClassViewTabs(screen);
-  const feed = screen.querySelector('.lesson-feed');
-  const more = screen.querySelector('.lesson-list-more');
-  let offset = 0;
-  const pageSize = 12;
-  const loadPage = async () => {
-    more.disabled = true;
-    try {
-      const rows = await unwrap(db.from('lessons').select('*,homework(*),lesson_files(*)')
-        .eq('class_id',classId).eq('published',true)
-        .order('lesson_date',{ascending:false}).order('id').range(offset,offset+pageSize));
-      if (!screen.isConnected || classView !== 'list') return;
-      const page = rows.slice(0,pageSize);
-      const cards = page.filter(row=>row.homework.length || row.lesson_files.length);
-      feed.insertAdjacentHTML('beforeend', cards.map(row => `<article class="lesson-feed-card">
-        <header><h2><time datetime="${row.lesson_date}">${dateLabel(row.lesson_date)} (${listDate(row.lesson_date)})</time></h2>
-        <span class="pill">${escape(row.kind)}</span></header>
-        ${homeworkItems(row)}${fileButtons(row)}
-      </article>`).join(''));
-      offset += page.length;
-      more.hidden = rows.length <= pageSize;
-      if (!feed.children.length && more.hidden) feed.innerHTML = '<p>등록된 숙제나 수업 자료가 없어.</p>';
-    } finally {
-      more.disabled = false;
-    }
-  };
-  more.onclick = () => loadPage().catch(showError);
-  screen.addEventListener('click', event => {
-    const button = event.target.closest('[data-pdf]');
-    if (button) openPdf(button.dataset.pdf,button.dataset.name).catch(showError);
-  });
-  const loadNotices = async () => {
-    const {data,error} = await db.from('notices').select('*,notice_classes!inner(class_id)')
-      .eq('notice_classes.class_id',classId).eq('published',true).eq('show_in_alerts',true)
-      .order('created_at',{ascending:false});
-    if (error && !['42703','PGRST204'].includes(error.code)) throw error;
-    if (!screen.isConnected || !data?.length) return;
-    const panel = screen.querySelector('.lesson-list-notices');
-    panel.innerHTML = data.map(noticeCard).join('');
-    panel.hidden = false;
-  };
-  await Promise.all([loadPage(),loadNotices()]);
-}
 
 const regularClassDays = {'6MS3':[1,3], '6TS1':[2,4]};
 const koreanWeekdays = [...'일월화수목금토'];
@@ -320,7 +245,7 @@ async function classSchedule() {
     noticesForClass().eq('show_in_alerts',true).order('created_at',{ascending:false})
   ]);
   if (pinned.error && !['42703','PGRST204'].includes(pinned.error.code)) throw pinned.error;
-  if (tab !== 'calendar' || classView !== 'schedule' || month !== shownMonth || !content.isConnected) return;
+  if (tab !== 'calendar' || month !== shownMonth || !content.isConnected) return;
 
   const todayKey = today();
   const card = (date,extra=false) => {
@@ -352,15 +277,14 @@ async function classSchedule() {
     </section>`);
   }
   content.innerHTML = `<div class="schedule-screen">
-    <div class="schedule-top"><h1>수업 스케줄</h1>${classViewTabs()}
+    <div class="schedule-top"><h1>수업 스케줄</h1>
       <div class="schedule-month"><button type="button" data-shift="-1">이전 달</button>
         <strong>${year}년 ${monthNumber}월</strong><button type="button" data-shift="1">다음 달</button></div>
     </div>
-    ${pinned.data?.length ? `<section class="schedule-notices"><h2>중요 공지</h2><div>${pinned.data.map(noticeCard).join('')}</div></section>`:''}
+    ${pinned.data?.length ? `<section class="schedule-notices"><h2>공지</h2><div>${pinned.data.map(row=>`<article class="record"><h3>${escape(row.title)}${row.event_date ? ` <time datetime="${row.event_date}">${dateLabel(row.event_date)}</time>` : ''}</h3>${row.body ? `<p>${escape(row.body)}</p>` : ''}</article>`).join('')}</div></section>`:''}
     ${regularDays.length ? `<div class="schedule-week schedule-columns" aria-hidden="true"><span></span>${regularDays.map(day=>`<strong>${koreanWeekdays[day]}요일</strong>`).join('')}</div>` : ''}
     ${weeks.join('') || '<p>등록된 수업 일정이 없어.</p>'}
   </div>`;
-  bindClassViewTabs(content);
   content.querySelectorAll('[data-shift]').forEach(button=>button.onclick=()=>{
     month=dateKey(new Date(year,monthNumber-1+Number(button.dataset.shift),1)).slice(0,7);
     classSchedule().then(()=>content.querySelector(`[data-shift="${button.dataset.shift}"]`)?.focus()).catch(showError);
@@ -453,7 +377,7 @@ async function adminWorkspace() {
     if (tab === 'calendar') {
       previewClass = classes.find(row => row.id === view);
       classInfo = previewClass;
-      await showClassView();
+      await classSchedule();
       return;
     }
     if (!previewClass) {
