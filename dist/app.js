@@ -1,5 +1,5 @@
 import { supabaseUrl, supabasePublishableKey } from './config.js';
-import { adminScreen } from './admin.js';
+import { adminScreen } from './admin.js?v=short-code-4';
 
 const app = document.querySelector('#app');
 const action = document.querySelector('#session-action');
