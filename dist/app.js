@@ -219,7 +219,7 @@ function showError(error) {
 
 const noticeCard = row => `<details class="record"><summary>${escape(row.title)} ${row.event_date?dateLabel(row.event_date):''}</summary><p>${escape(row.body)}</p></details>`;
 const homeworkItems = row => [...row.homework].sort((a,b)=>a.position-b.position).map(task=>`<p class="homework-line"><span class="homework-label">숙제</span> <span>${escape(task.body)}</span> ${task.due_date?`<strong>${dateLabel(task.due_date)}까지</strong>`:''}</p>`).join('');
-const fileButtons = row => [...row.lesson_files].sort((a,b)=>a.position-b.position).map(file=>`<button type="button" data-pdf="${escape(file.path)}" data-name="${escape(file.name)}" aria-label="${escape(file.name)} 수업 자료 보기">수업 자료 보기</button>`).join('');
+const fileButtons = row => [...row.lesson_files].sort((a,b)=>a.position-b.position).map(file=>`<div class="lesson-resource"><button type="button" data-pdf="${escape(file.path)}" data-name="${escape(file.name)}" aria-label="${escape(file.name)} 수업 자료 보기">수업 자료 보기</button><span>${escape(file.name)}</span></div>`).join('');
 
 const regularClassDays = {'6MS3':[1,3], '6TS1':[2,4]};
 const koreanWeekdays = [...'일월화수목금토'];
@@ -258,7 +258,7 @@ async function classSchedule() {
         <span>${koreanWeekdays[date.getDay()]}요일</span></h3>
       ${entries.map(row=>`<div class="schedule-lesson"><span class="pill">${escape(row.kind)}</span>${homeworkItems(row)}${fileButtons(row)}</div>`).join('')}
       ${events.map(noticeCard).join('')}
-      ${entries.length || events.length ? '' : '<p class="schedule-empty">등록된 자료가 없어.</p>'}
+
     </article>`;
   };
   const weeks = [];
