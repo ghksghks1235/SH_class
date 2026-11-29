@@ -144,7 +144,7 @@ export async function adminScreen({app,db,unwrap,submit,escape,today,bucket}) {
         ${field('제목',input('title',row?.title,'placeholder="비워두면 단원 번호로 제목을 만들어요"'))}${field('설명',area('body',row?.body))}
         ${field('이미지와 설명 영상',input('files','','type="file" accept="image/*,video/*" multiple'))}${attachments(row?.concept_files??[])}${audience(active,row?.concept_classes.map(link=>link.class_id)??[])}`;
     }
-    editor.innerHTML=`<h2>${headings[tab]} ${row?'수정':'올리기'}</h2><form>${body}${published(row)}${save}</form>
+    editor.innerHTML=`<h2>${headings[tab]} ${row?'수정':'올리기'}</h2><form>${body}${published(row)}${tab==='concept_posts'?'':field('📢 알림사항에 표시',` <input type="checkbox" name="show_in_alerts" ${row?.show_in_alerts?'checked':''}>`)}${save}</form>
       ${row?button('new','새 글 작성')+button('delete','이 글 삭제'):''}<h2>등록한 글</h2>${list(rows,caption)}`;
     const form=editor.querySelector('form');
     if(tab==='lessons') {
@@ -175,6 +175,10 @@ export async function adminScreen({app,db,unwrap,submit,escape,today,bucket}) {
     submit(form,async data=>{
       const id=row?.id??crypto.randomUUID();
       const visible=data.has('published');
+      const showInAlerts=data.has('show_in_alerts');
+      const alertFields=showInAlerts || typeof row?.show_in_alerts === 'boolean'
+        ? {show_in_alerts:showInAlerts}
+        : {};
       const files=data.getAll('files').filter(file=>file.size);
       const removePaths=data.getAll('remove_file');
       if(tab==='lessons') {
@@ -182,7 +186,7 @@ export async function adminScreen({app,db,unwrap,submit,escape,today,bucket}) {
         const tasks=data.getAll('task').map((text,position)=>({lesson_id:id,body:text.trim(),due_date:dates[position]||null,position})).filter(task=>task.body);
         const existing=row?.lesson_files??[];
         if(!tasks.length&&!files.length&&!existing.some(file=>!removePaths.includes(file.path)))throw new Error('숙제나 PDF를 하나 이상 넣어줘.');
-        await upsert(tab,{id,class_id:data.get('class_id'),lesson_date:data.get('lesson_date'),kind:data.get('kind'),published:false});
+        await upsert(tab,{id,class_id:data.get('class_id'),lesson_date:data.get('lesson_date'),kind:data.get('kind'),published:false,...alertFields});
         await saveFiles('lesson_files','lesson_id',id,files,`lessons/${id}`,Math.max(-1,...existing.map(file=>file.position))+1);
         await removeFiles('lesson_files',existing.filter(file=>removePaths.includes(file.path)));
         await unwrap(db.rpc('save_homework',{target_lesson:id,tasks}));
@@ -190,7 +194,7 @@ export async function adminScreen({app,db,unwrap,submit,escape,today,bucket}) {
         if(data.get('kind')==='평가'&&!data.get('event_date'))throw new Error('평가 날짜를 골라줘.');
         const selected=data.getAll('class_id');
         if(visible&&!selected.length)throw new Error('공개할 반을 골라줘.');
-        await upsert(tab,{id,title:data.get('title').trim(),body:data.get('body'),kind:data.get('kind'),event_date:data.get('event_date')||null,published:false});
+        await upsert(tab,{id,title:data.get('title').trim(),body:data.get('body'),kind:data.get('kind'),event_date:data.get('event_date')||null,published:false,...alertFields});
         await syncAudience('notice_classes','notice_id',id,selected,row?.notice_classes.map(link=>link.class_id)??[]);
       } else {
         const bookName=data.get('book').trim();
