@@ -37,7 +37,7 @@ export async function adminScreen({app,db,unwrap,submit,escape,today,bucket}) {
     if(!added.length)return;
     try{
       await insert(table,added.map((file,index)=>({
-        ...file,name:labels[index] || file.name,[key]:id,...(table==='concept_files'?{kind:files[index].type.startsWith('video/') || /\.(mp4|webm|mov)$/i.test(file.name)?'video':'image'}:{})
+        ...file,[key]:id,...(labels[index] ? {description:labels[index]} : {}),...(table==='concept_files'?{kind:files[index].type.startsWith('video/') || /\.(mp4|webm|mov)$/i.test(file.name)?'video':'image'}:{})
       })));
     }catch(error){
       await storage.remove(added.map(file=>file.path));
@@ -75,7 +75,7 @@ export async function adminScreen({app,db,unwrap,submit,escape,today,bucket}) {
     if(dropped.length) await unwrap(query(table).delete().eq(key,id).in('class_id',dropped));
   }
   function attachments(files){
-    return files.length?`<fieldset><legend>기존 첨부파일</legend>${files.map((file,index)=>`<div>${tab==='lessons'?field('자료 설명',input('existing_description_'+index,file.name,'maxlength="120" required')):''}${field(tab==='lessons'?'이 자료 삭제':escape(file.name),` <input type="checkbox" name="remove_file" value="${escape(file.path)}">`)}</div>`).join('')}</fieldset>`:'';
+    return files.length?`<fieldset><legend>기존 첨부파일</legend>${files.map((file,index)=>`<div>${tab==='lessons'?field('자료 설명',input('existing_description_'+index,file.description ?? '','maxlength="120"')):''}${field(tab==='lessons'?'이 자료 삭제':escape(file.name),` <input type="checkbox" name="remove_file" value="${escape(file.path)}">`)}</div>`).join('')}</fieldset>`:'';
   }
   async function render() {
     const config={
@@ -199,9 +199,9 @@ export async function adminScreen({app,db,unwrap,submit,escape,today,bucket}) {
         const descriptions=data.getAll('new_description').map(value=>value.trim());
         await saveFiles('lesson_files','lesson_id',id,files,`lessons/${id}`,Math.max(-1,...existing.map(file=>file.position))+1,descriptions);
         for(const [index,file] of existing.entries()) {
-          const label=data.get('existing_description_'+index).trim() || file.name;
-          if(!removePaths.includes(file.path) && label!==file.name) {
-            await unwrap(query('lesson_files').update({name:label}).eq('path',file.path));
+          const label=data.get('existing_description_'+index).trim();
+          if(!removePaths.includes(file.path) && label!==(file.description ?? '')) {
+            await unwrap(query('lesson_files').update({description:label}).eq('path',file.path));
           }
         }
         await removeFiles('lesson_files',existing.filter(file=>removePaths.includes(file.path)));
