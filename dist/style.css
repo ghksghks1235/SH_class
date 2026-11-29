@@ -244,3 +244,16 @@ input[type=checkbox]{accent-color:var(--accent)}
   .pdf-toolbar button{font-size:.875rem;padding:.25rem .45rem;min-width:44px}
   .pdf-toolbar [data-page]{min-width:3.5rem;font-size:.875rem}
 }
+
+@media(max-width:700px){
+  #viewer{height:100%;height:100dvh}
+  #viewer-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #viewer-close{white-space:nowrap}
+  #viewer .pdf-toolbar{
+    display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1fr) 44px 44px;
+    background:var(--surface);gap:.2rem;padding:.25rem .35rem;
+  }
+  #viewer .pdf-toolbar button{white-space:nowrap;min-width:0;padding-inline:.1rem}
+  #viewer .pdf-toolbar [data-page]{min-width:0;white-space:nowrap;font-size:.8rem}
+  #viewer .pdf-stage{padding:4px;background:#eef0f3;overflow-anchor:none}
+}
