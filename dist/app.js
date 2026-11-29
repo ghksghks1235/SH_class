@@ -34,6 +34,7 @@ function submit(form, handle) {
   });
 }
 function entrance() {
+  document.querySelector('#student-menu')?.remove();
   app.replaceChildren(document.querySelector('#entrance').content.cloneNode(true));
   action.textContent = '관리자';
   action.onclick = login;
@@ -73,14 +74,15 @@ viewer.addEventListener('close', () => viewerContent.replaceChildren());
 async function student() {
   action.textContent = '나가기';
   action.onclick = logout;
-  app.innerHTML = `<details id="student-menu" class="student-menu">
-    <summary><span id="current-view"></span><span class="menu-label">메뉴</span></summary>
-    <nav aria-label="학생 메뉴">
-      <button type="button" id="calendar-tab">${escape(classInfo.name)}</button>
-      <button type="button" id="concept-tab">개념 정리</button>
-    </nav>
-  </details><section class="panel" id="student-content"></section><p class="status" id="view-status" role="status"></p>`;
-  const menu = app.querySelector('#student-menu');
+  document.querySelector('#student-menu')?.remove();
+  const menu = document.createElement('nav');
+  menu.id = 'student-menu';
+  menu.className = 'header-tabs';
+  menu.setAttribute('aria-label', '학생 메뉴');
+  menu.innerHTML = `<button type="button" id="calendar-tab">${escape(classInfo.name)}</button>
+    <button type="button" id="concept-tab">개념 정리</button>`;
+  action.before(menu);
+  app.innerHTML = '<section class="panel" id="student-content"></section><p class="status" id="view-status" role="status"></p>';
   const calendarButton = menu.querySelector('#calendar-tab');
   const conceptButton = menu.querySelector('#concept-tab');
   const show = () => {
@@ -91,15 +93,12 @@ async function student() {
     current.setAttribute('aria-current', 'true');
     inactive.classList.remove('primary');
     inactive.removeAttribute('aria-current');
-    menu.querySelector('#current-view').textContent = current.textContent;
     app.querySelector('#view-status').textContent = '';
     app.querySelector('#student-content').replaceChildren();
     return (calendarActive ? calendar() : concepts()).catch(showError);
   };
   const choose = nextTab => {
     tab = nextTab;
-    menu.open = false;
-    menu.querySelector('summary').focus();
     return show();
   };
   calendarButton.onclick = () => choose('calendar');
