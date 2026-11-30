@@ -310,41 +310,63 @@ async function concepts() {
     .eq('units.concept_posts.concept_classes.class_id', classInfo.id)
     .order('name'));
   if (tab !== 'concept' || !content.isConnected) return;
-  const posts = new Map();
-  const renderPost = post => {
-    posts.set(post.id, post);
-    return `<details class="record" data-post="${post.id}"><summary>${escape(post.title)}</summary><p>${escape(post.body)}</p><div class="media"></div></details>`;
-  };
-  const renderUnit = (number, entries) => `<details class="record"><summary>${number}단원</summary>
-    ${entries.length ? entries.map(renderPost).join('') : '<p>해당 단원 수업 후 개념 정리가 업로드 됩니다.</p>'}
-  </details>`;
-  const renderBook = (name, units) => `<details class="record concept-book"><summary>${escape(name)}</summary>${units.map(([number, entries]) => renderUnit(number, entries)).join('')}</details>`;
-  const semester = firstSemesterBooks.map(name => {
+  const sections = firstSemesterBooks.map(name => {
     const matching = books.filter(book => bookKey(book.name) === bookKey(name));
     const units = Array.from({length: 10}, (_, index) => {
       const number = index + 1;
-      const entries = matching.flatMap(book => book.units.filter(unit => unit.number === number).flatMap(unit => unit.concept_posts));
-      return [number, entries];
+      return [number, matching.flatMap(book => book.units.filter(unit => unit.number === number).flatMap(unit => unit.concept_posts))];
     });
-    return renderBook(name, units);
+    return [name, units];
   });
-  const otherBooks = books.filter(book => !firstSemesterBooks.some(name => bookKey(name) === bookKey(book.name)));
-  content.innerHTML = `<h2>1학기</h2>${semester.join('')}${otherBooks.length ? '<h2>다른 교재</h2>' + otherBooks.map(book => renderBook(book.name, book.units.sort((a,b)=>a.number-b.number).map(unit => [unit.number, unit.concept_posts]))).join('') : ''}`;
-  content.querySelectorAll('[data-post]').forEach(details=>details.ontoggle=async()=>{
-    if(!details.open || details.dataset.loaded)return;
-    details.dataset.loaded='true';
-    const files=posts.get(details.dataset.post).concept_files.sort((a,b)=>a.position-b.position);
-    try{
-      const nodes=await Promise.all(files.map(async file=>{
-        const node=document.createElement(file.kind==='video'?'video':'img');
-        node.className='concept-media';
-        if(file.kind==='video') {node.controls=true;node.preload='metadata';}
-        else node.alt=file.name;
-        node.src=await signed(file.path);
-        return node;
-      }));
-      details.querySelector('.media').replaceChildren(...nodes);
-    } catch(error){delete details.dataset.loaded;showError(error);}
+  const others = books.filter(book => !firstSemesterBooks.some(name => bookKey(name) === bookKey(book.name)));
+  sections.push(...others.map(book => [book.name, book.units.sort((a,b)=>a.number-b.number).map(unit => [unit.number, unit.concept_posts])]));
+  content.innerHTML = `<h2>1학기</h2>${sections.map(([name,units],index)=>`
+    ${index===2?'<h2>다른 교재</h2>':''}
+    <details class="concept-book" data-book="${index}">
+      <summary>${escape(name)}</summary>
+      <div class="concept-units" role="group" aria-label="${escape(name)} 단원 선택">
+        ${units.map(([number])=>`<button type="button" data-unit="${number}" aria-label="${number}단원" aria-pressed="false">${number}</button>`).join('')}
+      </div>
+      <div class="concept-unit-panel"></div>
+    </details>`).join('')}`;
+  content.querySelectorAll('[data-book]').forEach(book => {
+    const [,units] = sections[Number(book.dataset.book)];
+    const buttons = [...book.querySelectorAll('[data-unit]')];
+    const panel = book.querySelector('.concept-unit-panel');
+    const select = button => {
+      const number = Number(button.dataset.unit);
+      const [,entries] = units.find(([unit])=>unit===number);
+      buttons.forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
+      panel.innerHTML = `<h3>${number}단원</h3>${entries.length ? entries.map(post=>`<article class="record"><h4>${escape(post.title)}</h4><p>${escape(post.body)}</p><div class="media"></div></article>`).join('') : '<p>해당 단원 수업 후 개념 정리가 업로드 됩니다.</p>'}`;
+      const containers = panel.querySelectorAll('.media');
+      entries.forEach(async (post,index) => {
+        const container = containers[index];
+        try {
+          const nodes = await Promise.all([...post.concept_files].sort((a,b)=>a.position-b.position).map(async file => {
+            const node = document.createElement(file.kind==='video'?'video':'img');
+            node.className = 'concept-media';
+            if (file.kind === 'video') {
+              node.controls = true;
+              node.preload = 'none';
+              node.playsInline = true;
+            } else {
+              node.alt = file.name;
+              node.loading = 'lazy';
+            }
+            node.src = await signed(file.path);
+            return node;
+          }));
+          if (container.isConnected) container.replaceChildren(...nodes);
+        } catch(error) {
+          if (container.isConnected) container.textContent = '자료를 불러오지 못했어. 단원 번호를 다시 눌러줘.';
+        }
+      });
+    };
+    buttons.forEach(button=>button.onclick=()=>select(button));
+    book.ontoggle = () => {
+      if (book.open && !panel.children.length && buttons[0]) select(buttons[0]);
+      if (!book.open) panel.querySelectorAll('video').forEach(video=>video.pause());
+    };
   });
 }
 async function logout() {
