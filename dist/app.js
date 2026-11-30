@@ -1,5 +1,5 @@
 import { supabaseUrl, supabasePublishableKey } from './config.js';
-import { adminScreen } from './admin.js?v=short-code-4';
+import { adminScreen } from './admin.js?v=concept-folders';
 
 const app = document.querySelector('#app');
 const action = document.querySelector('#session-action');
@@ -299,7 +299,7 @@ async function classSchedule() {
   });
   content.querySelectorAll('[data-pdf]').forEach(button=>button.onclick=()=>openPdf(button.dataset.pdf,button.dataset.name).catch(showError));
 }
-const firstSemesterBooks = ['1031 고급 B', '1031 고급 A'];
+const gradeSixBooks = ['1031 고급 B', '1031 고급 A', '1031 고급 C', '1031 고급 D'];
 const bookKey = name => name.replace(/\s+/g, '').toUpperCase();
 
 async function concepts() {
@@ -310,7 +310,7 @@ async function concepts() {
     .eq('units.concept_posts.concept_classes.class_id', classInfo.id)
     .order('name'));
   if (tab !== 'concept' || !content.isConnected) return;
-  const sections = firstSemesterBooks.map(name => {
+  const sections = gradeSixBooks.map(name => {
     const matching = books.filter(book => bookKey(book.name) === bookKey(name));
     const units = Array.from({length: 10}, (_, index) => {
       const number = index + 1;
@@ -318,18 +318,22 @@ async function concepts() {
     });
     return [name, units];
   });
-  const others = books.filter(book => !firstSemesterBooks.some(name => bookKey(name) === bookKey(book.name)));
+  const others = books.filter(book => !gradeSixBooks.some(name => bookKey(name) === bookKey(book.name)));
   sections.push(...others.map(book => [book.name, book.units.sort((a,b)=>a.number-b.number).map(unit => [unit.number, unit.concept_posts])]));
-  content.innerHTML = `<h2>1학기</h2>${sections.map(([name,units],index)=>`
-    ${index===2?'<h2>다른 교재</h2>':''}
-    <details class="concept-book" data-book="${index}">
-      <summary>${escape(name)}</summary>
+  content.innerHTML = `<h2>6학년</h2>
+    <div class="concept-folder-tabs" role="group" aria-label="교재 선택">
+      ${sections.map(([name],index)=>`<button type="button" data-book-tab="${index}" aria-controls="concept-book-${index}" aria-pressed="false">${escape(name)}</button>`).join('')}
+    </div>
+    ${sections.map(([name,units],index)=>`
+    <section class="concept-folder" id="concept-book-${index}" data-book="${index}" hidden>
       <div class="concept-units" role="group" aria-label="${escape(name)} 단원 선택">
         ${units.map(([number])=>`<button type="button" data-unit="${number}" aria-label="${number}단원" aria-pressed="false">${number}</button>`).join('')}
       </div>
       <div class="concept-unit-panel"></div>
-    </details>`).join('')}`;
-  content.querySelectorAll('[data-book]').forEach(book => {
+    </section>`).join('')}`;
+  const booksPanels = [...content.querySelectorAll('[data-book]')];
+  const tabs = [...content.querySelectorAll('[data-book-tab]')];
+  const initialUnits = booksPanels.map(book => {
     const [,units] = sections[Number(book.dataset.book)];
     const buttons = [...book.querySelectorAll('[data-unit]')];
     const panel = book.querySelector('.concept-unit-panel');
@@ -363,11 +367,20 @@ async function concepts() {
       });
     };
     buttons.forEach(button=>button.onclick=()=>select(button));
-    book.ontoggle = () => {
-      if (book.open && !panel.children.length && buttons[0]) select(buttons[0]);
-      if (!book.open) panel.querySelectorAll('video').forEach(video=>video.pause());
+    return () => {
+      if (!panel.children.length && buttons[0]) select(buttons[0]);
     };
   });
+  const selectBook = index => {
+    booksPanels.forEach((book,i) => {
+      book.hidden = i !== index;
+      tabs[i].setAttribute('aria-pressed', String(i === index));
+      if (book.hidden) book.querySelectorAll('video').forEach(video=>video.pause());
+    });
+    initialUnits[index]();
+  };
+  tabs.forEach((button,index)=>button.onclick=()=>selectBook(index));
+  selectBook(0);
 }
 async function logout() {
   await db.auth.signOut({scope:'local'});
