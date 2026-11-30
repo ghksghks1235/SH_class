@@ -140,8 +140,8 @@ export async function adminScreen({app,db,unwrap,submit,escape,today,bucket}) {
     } else {
       caption=item=>`${item.units.textbooks.name} · ${item.units.number}단원 · ${item.title}`;
       const books=await get('textbooks');
-      const firstSemesterBooks=['1031 고급 B','1031 고급 A'];
-      const bookNames=[...new Set([...firstSemesterBooks,...books.map(book=>book.name)])];
+      const gradeSixBooks=['1031 고급 B','1031 고급 A','1031 고급 C','1031 고급 D'];
+      const bookNames=[...new Set([...gradeSixBooks,...books.map(book=>book.name)])];
       const currentBook=row?.units.textbooks.name;
       body=`${field('교재명',`<select name="book" required><option value="">교재 선택</option>${bookNames.map(name=>`<option value="${escape(name)}" ${name===currentBook?'selected':''}>${escape(name)}</option>`).join('')}</select>`)}${field('단원 번호',input('unit',row?.units.number,'type="number" min="1" required'))}
         ${field('제목',input('title',row?.title,'placeholder="비워두면 단원 번호로 제목을 만들어요"'))}${field('설명',area('body',row?.body))}
