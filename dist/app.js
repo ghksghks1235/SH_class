@@ -1,4 +1,4 @@
-import { supabaseUrl, supabasePublishableKey } from './config.js';
+import { supabaseUrl, supabasePublishableKey } from './config.js?v=zlmfsjuv';
 import { adminScreen } from './admin.js?v=concept-folders';
 
 const app = document.querySelector('#app');
