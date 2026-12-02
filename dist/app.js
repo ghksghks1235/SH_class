@@ -1,5 +1,6 @@
 import { supabaseUrl, supabasePublishableKey } from './config.js?v=zlmfsjuv';
-import { adminScreen } from './admin.js?v=lesson-form';
+import { adminScreen } from './admin.js?v=concept-blocks';
+import { conceptBlocks, conceptText } from './concept-content.js?v=1';
 
 const app = document.querySelector('#app');
 const action = document.querySelector('#session-action');
@@ -341,12 +342,21 @@ async function concepts() {
       const number = Number(button.dataset.unit);
       const [,entries] = units.find(([unit])=>unit===number);
       buttons.forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
-      panel.innerHTML = `<h3>${number}단원</h3>${entries.length ? entries.map(post=>`<article class="record"><h4>${escape(post.title)}</h4><p>${escape(post.body)}</p><div class="media"></div></article>`).join('') : '<p>해당 단원 수업 후 개념 정리가 업로드 됩니다.</p>'}`;
-      const containers = panel.querySelectorAll('.media');
+      panel.innerHTML = `<h3>${number}단원</h3>${entries.length ? entries.map(post=>`<article class="record"><h4>${escape(post.title)}</h4><div class="concept-content"></div></article>`).join('') : '<p>해당 단원 수업 후 개념 정리가 업로드 됩니다.</p>'}`;
+      const containers = panel.querySelectorAll('.concept-content');
       entries.forEach(async (post,index) => {
         const container = containers[index];
-        try {
-          const nodes = await Promise.all([...post.concept_files].sort((a,b)=>a.position-b.position).map(async file => {
+        const files = new Map(post.concept_files.map(file=>[file.path,file]));
+        for (const block of conceptBlocks(post)) {
+          if (block.type === 'text') {
+            container.append(conceptText(block));
+            continue;
+          }
+          const file = files.get(block.path);
+          if (!file) continue;
+          const slot = document.createElement('div');
+          container.append(slot);
+          (async () => {
             const node = document.createElement(file.kind==='video'?'video':'img');
             node.className = 'concept-media';
             if (file.kind === 'video') {
@@ -358,11 +368,10 @@ async function concepts() {
               node.loading = 'lazy';
             }
             node.src = await signed(file.path);
-            return node;
-          }));
-          if (container.isConnected) container.replaceChildren(...nodes);
-        } catch(error) {
-          if (container.isConnected) container.textContent = '자료를 불러오지 못했어. 단원 번호를 다시 눌러줘.';
+            if (slot.isConnected) slot.append(node);
+          })().catch(() => {
+            if (slot.isConnected) slot.textContent = '자료를 불러오지 못했어. 단원 번호를 다시 눌러줘.';
+          });
         }
       });
     };

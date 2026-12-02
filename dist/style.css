@@ -288,3 +288,17 @@ input[type=checkbox]{accent-color:var(--accent)}
   .lesson-task{grid-template-columns:minmax(0,1fr) auto}
   .lesson-task label:first-child{grid-column:1/-1}
 }
+
+.concept-content,.concept-blocks{display:grid;gap:.75rem}
+.concept-text{white-space:pre-wrap;overflow-wrap:anywhere}
+.concept-text p{margin:0 0 .4rem}
+.concept-edit-block{min-width:0;padding:.7rem;border:1px solid var(--border);border-radius:.65rem}
+.concept-blocks{margin-bottom:.75rem}
+.concept-block-header,.concept-block-actions,.concept-format-tools{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap}
+.concept-block-header{justify-content:space-between;margin-bottom:.55rem}
+.concept-format-tools{margin-bottom:.45rem}
+.concept-block-actions button,.concept-format-tools button{padding:.3rem .55rem}
+.concept-format-tools label{display:flex;align-items:center;gap:.3rem}
+.concept-format-tools input[type=color]{width:2.25rem;height:2rem;margin:0;padding:.15rem}
+.concept-edit-block [contenteditable]{min-height:6rem;border:1px solid var(--border);border-radius:.45rem;padding:.55rem}
+.concept-edit-block input[type=file]{margin-bottom:0}

@@ -1,3 +1,5 @@
+import { conceptEditor, encodeConceptBlocks } from './concept-content.js?v=1';
+
 export async function adminScreen({app,db,unwrap,submit,escape,today,bucket}) {
   let tab='lessons';
   let editing;
@@ -149,8 +151,13 @@ export async function adminScreen({app,db,unwrap,submit,escape,today,bucket}) {
       const bookNames=[...new Set([...gradeSixBooks,...books.map(book=>book.name)])];
       const currentBook=row?.units.textbooks.name;
       body=`${field('교재명',`<select name="book" required><option value="">교재 선택</option>${bookNames.map(name=>`<option value="${escape(name)}" ${name===currentBook?'selected':''}>${escape(name)}</option>`).join('')}</select>`)}${field('단원 번호',input('unit',row?.units.number,'type="number" min="1" required'))}
-        ${field('제목',input('title',row?.title,'placeholder="비워두면 단원 번호로 제목을 만들어요"'))}${field('설명',area('body',row?.body))}
-        ${field('이미지와 설명 영상',input('files','','type="file" accept="image/*,video/*" multiple'))}${attachments(row?.concept_files??[])}${audience(active,row?.concept_classes.map(link=>link.class_id)??[])}`;
+        ${field('제목',input('title',row?.title,'placeholder="비워두면 단원 번호로 제목을 만들어요"'))}<fieldset class="lesson-card"><legend>본문</legend>
+        <div class="concept-blocks"></div>
+        <div class="concept-block-actions">
+          <button type="button" data-add-block="text">+ 텍스트</button>
+          <button type="button" data-add-block="image">+ 이미지</button>
+          <button type="button" data-add-block="video">+ 동영상</button>
+        </div></fieldset>${audience(active,row?.concept_classes.map(link=>link.class_id)??[])}`;
     }
     const alerts=label=>field(label,` <input type="checkbox" name="show_in_alerts" ${row?.show_in_alerts?'checked':''}>`);
     const formFooter=tab==='lessons'
@@ -159,6 +166,8 @@ export async function adminScreen({app,db,unwrap,submit,escape,today,bucket}) {
     editor.innerHTML=`<h2>${headings[tab]} ${row?'수정':'올리기'}</h2><form>${body}${formFooter}</form>
       ${row?button('new','새 글 작성')+button('delete','이 글 삭제'):''}<h2>등록한 글</h2>${list(rows,caption)}`;
     const form=editor.querySelector('form');
+    const readBlocks=tab==='concept_posts'?conceptEditor(form,row):null;
+    const conceptId=readBlocks?(row?.id??crypto.randomUUID()):null;
     if(tab==='lessons') {
       const uploadInput = form.elements.files;
       uploadInput.addEventListener('change', () => {
@@ -191,7 +200,7 @@ export async function adminScreen({app,db,unwrap,submit,escape,today,bucket}) {
       },
     });
     submit(form,async data=>{
-      const id=row?.id??crypto.randomUUID();
+      const id=conceptId??row?.id??crypto.randomUUID();
       const visible=data.has('published');
       const showInAlerts=data.has('show_in_alerts');
       const alertFields=showInAlerts || typeof row?.show_in_alerts === 'boolean'
@@ -226,14 +235,39 @@ export async function adminScreen({app,db,unwrap,submit,escape,today,bucket}) {
         if(!bookName)throw new Error('교재를 선택해줘.');
         const selected=data.getAll('class_id');
         if(visible&&!selected.length)throw new Error('공개할 반을 골라줘.');
+        const blocks=readBlocks();
+        if(!blocks.length)throw new Error('텍스트, 이미지, 동영상 중 하나 이상 추가해줘.');
         const book=await unwrap(query('textbooks').upsert({name:bookName},{onConflict:'name'}).select().single());
         const number=Number(data.get('unit'));
         const unit=await unwrap(query('units').upsert({textbook_id:book.id,number},{onConflict:'textbook_id,number'}).select().single());
-        const existing=row?.concept_files??[];
-        await upsert(tab,{id,unit_id:unit.id,title:data.get('title').trim()||`${number}단원 개념 정리`,body:data.get('body'),published:false});
-        await saveFiles('concept_files','post_id',id,files,`concepts/${id}`,Math.max(-1,...existing.map(file=>file.position))+1);
-        await removeFiles('concept_files',existing.filter(file=>removePaths.includes(file.path)));
-        await syncAudience('concept_classes','post_id',id,selected,row?.concept_classes.map(link=>link.class_id)??[]);
+        const title=data.get('title').trim()||`${number}단원 개념 정리`;
+        if(!row) {
+          await unwrap(query(tab).upsert({id,unit_id:unit.id,title,published:false},{ignoreDuplicates:true}));
+        }
+
+        const uploads=blocks.filter(block=>block.file);
+        const added=await upload(uploads.map(block=>block.file),`concepts/${id}`);
+        let uploadIndex=0;
+        const layout=blocks.map(({type,html,path,file})=>{
+          if(type==='text')return {type,html};
+          return {type,path:file?added[uploadIndex++].path:path};
+        });
+        try {
+          if(added.length) {
+            await insert('concept_files',added.map((file,index)=>({...file,post_id:id,kind:uploads[index].type})));
+          }
+          await unwrap(query(tab).update({
+            unit_id:unit.id,title,body:encodeConceptBlocks(layout),published:false,
+          }).eq('id',id));
+        } catch(error) {
+          if(added.length) await removeFiles('concept_files',added).catch(()=>{});
+          throw error;
+        }
+        const links=await unwrap(query('concept_classes').select('class_id').eq('post_id',id));
+        await syncAudience('concept_classes','post_id',id,selected,links.map(link=>link.class_id));
+        const retained=new Set(layout.map(block=>block.path));
+        const obsolete=(row?.concept_files??[]).filter(file=>!retained.has(file.path));
+        await removeFiles('concept_files',obsolete).catch(()=>{});
       }
       if(visible) await unwrap(query(tab).update({published:true}).eq('id',id));
       editing=id;
