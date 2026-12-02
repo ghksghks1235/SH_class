@@ -133,11 +133,12 @@ export async function adminScreen({app,db,unwrap,submit,escape,today,bucket}) {
     if(tab==='lessons') {
       caption=item=>`${classes.find(c=>c.id===item.class_id)?.name ?? ''} · ${item.lesson_date} · ${item.kind}`;
       const tasks=[...(row?.homework??[])].sort((a,b)=>a.position-b.position);
-      body=`${field('반',`<select name="class_id" required><option value="">반 선택</option>${active.map(item=>`<option value="${item.id}" ${item.id===row?.class_id?'selected':''}>${escape(item.name)}</option>`).join('')}</select>`)}
+      body=`<fieldset class="lesson-card"><legend>기본 정보</legend><div class="lesson-details">${field('반',`<select name="class_id" required><option value="">반 선택</option>${active.map(item=>`<option value="${item.id}" ${item.id===row?.class_id?'selected':''}>${escape(item.name)}</option>`).join('')}</select>`)}
         ${field('수업 날짜',input('lesson_date',row?.lesson_date??today(),'type="date" required'))}
         ${field('수업 구분','<select name="kind" required><option value="">선택</option><option>현행</option><option>창의</option></select>')}
-        <div id="tasks">${(tasks.length?tasks:[{}]).map(task=>taskRow(task)).join('')}</div>${button('add-task','숙제 추가')}
-        ${field('수업 필기 PDF',input('files','','type="file" accept="application/pdf,.pdf" multiple'))}<div data-file-descriptions></div>${attachments(row?.lesson_files??[])}`;
+        </div></fieldset>
+        <fieldset class="lesson-card"><legend>숙제</legend><div id="tasks">${(tasks.length?tasks:[{}]).map(task=>taskRow(task)).join('')}</div>${button('add-task','+ 숙제 추가')}</fieldset>
+        <fieldset class="lesson-card"><legend>수업 자료</legend>${field('PDF 첨부',input('files','','type="file" accept="application/pdf,.pdf" multiple'))}<div data-file-descriptions></div>${attachments(row?.lesson_files??[])}</fieldset>`;
     } else if(tab==='notices') {
       caption=item=>`${item.kind} · ${item.title}${item.event_date?' · '+item.event_date:''}`;
       body=`${field('제목',input('title',row?.title,'required'))}${field('공지 종류',`<select name="kind"><option>일반</option><option ${row?.kind==='평가'?'selected':''}>평가</option></select>`)}${field('일정 날짜',input('event_date',row?.event_date,'type="date"'))}${field('본문',area('body',row?.body))}${audience(active,row?.notice_classes.map(link=>link.class_id)??[])}`;
@@ -151,7 +152,11 @@ export async function adminScreen({app,db,unwrap,submit,escape,today,bucket}) {
         ${field('제목',input('title',row?.title,'placeholder="비워두면 단원 번호로 제목을 만들어요"'))}${field('설명',area('body',row?.body))}
         ${field('이미지와 설명 영상',input('files','','type="file" accept="image/*,video/*" multiple'))}${attachments(row?.concept_files??[])}${audience(active,row?.concept_classes.map(link=>link.class_id)??[])}`;
     }
-    editor.innerHTML=`<h2>${headings[tab]} ${row?'수정':'올리기'}</h2><form>${body}${published(row)}${tab==='concept_posts'?'':field('📢 알림사항에 표시',` <input type="checkbox" name="show_in_alerts" ${row?.show_in_alerts?'checked':''}>`)}${save}</form>
+    const alerts=label=>field(label,` <input type="checkbox" name="show_in_alerts" ${row?.show_in_alerts?'checked':''}>`);
+    const formFooter=tab==='lessons'
+      ? `<div class="lesson-save"><div class="lesson-options">${published(row)}${alerts('공지에 표시')}</div><div>${save.replace('>저장<','>수업 기록 저장<')}</div></div>`
+      : `${published(row)}${tab==='concept_posts'?'':alerts('📢 알림사항에 표시')}${save}`;
+    editor.innerHTML=`<h2>${headings[tab]} ${row?'수정':'올리기'}</h2><form>${body}${formFooter}</form>
       ${row?button('new','새 글 작성')+button('delete','이 글 삭제'):''}<h2>등록한 글</h2>${list(rows,caption)}`;
     const form=editor.querySelector('form');
     if(tab==='lessons') {
@@ -159,7 +164,7 @@ export async function adminScreen({app,db,unwrap,submit,escape,today,bucket}) {
       uploadInput.addEventListener('change', () => {
         form.querySelector('[data-file-descriptions]').innerHTML = [...uploadInput.files]
           .filter(file=>file.size)
-          .map(file=>field('자료 설명 · '+escape(file.name),input('new_description','','maxlength="120" placeholder="예: 최상위 19쪽 풀이"'))).join('');
+          .map(file=>`<div class="lesson-file"><strong>${escape(file.name)}</strong>${field('자료 설명',input('new_description','','maxlength="120" placeholder="예: 최상위 19쪽 풀이"'))}</div>`).join('');
       });
       const applyKind=()=>{
         const weekday=new Date(form.elements.lesson_date.value+'T00:00:00').getDay();
@@ -236,7 +241,7 @@ export async function adminScreen({app,db,unwrap,submit,escape,today,bucket}) {
     });
   }
   function taskRow(task){
-    return `<div class="record">${field('숙제',input('task',task.body))}${field('기한',input('due',task.due_date,'type="date"'))}<button type="button" data-remove-task>숙제 줄 삭제</button></div>`;
+    return `<div class="record lesson-task">${field('숙제 내용',input('task',task.body,'placeholder="예: 최상위 18~20쪽"'))}${field('마감일',input('due',task.due_date,'type="date"'))}<button type="button" data-remove-task aria-label="이 숙제 삭제">삭제</button></div>`;
   }
   await render();
 }

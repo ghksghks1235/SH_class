@@ -271,3 +271,20 @@ input[type=checkbox]{accent-color:var(--accent)}
 @media(max-width:600px){.concept-folder-tabs button{font-size:.875rem;padding-inline:.65rem}}
 
 .current-class-code{color:#b42318}
+
+.lesson-card{min-inline-size:0;margin:0 0 1rem;padding:.85rem 1rem 1rem;border:1px solid var(--border);border-radius:.8rem}
+.lesson-card legend{padding:0 .4rem;font-weight:800}
+.lesson-details,.lesson-task{display:grid;align-items:end;gap:.65rem}
+.lesson-details{grid-template-columns:repeat(3,minmax(0,1fr))}
+.lesson-task{grid-template-columns:minmax(0,1fr) minmax(9rem,12rem) auto}
+.lesson-details input,.lesson-details select,.lesson-task input{margin-bottom:0}
+.lesson-file{overflow-wrap:anywhere;border-top:1px solid var(--border);padding-top:.65rem}
+.lesson-file label{margin-top:.3rem}
+.lesson-save,.lesson-options{display:flex;align-items:center;flex-wrap:wrap;gap:.75rem 1.2rem}
+.lesson-save{justify-content:space-between;margin-bottom:1rem}
+.lesson-options label{display:flex;flex-direction:row-reverse;align-items:center;gap:.3rem}
+@media(max-width:600px){
+  .lesson-details{grid-template-columns:1fr}
+  .lesson-task{grid-template-columns:minmax(0,1fr) auto}
+  .lesson-task label:first-child{grid-column:1/-1}
+}

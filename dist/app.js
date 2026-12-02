@@ -1,5 +1,5 @@
 import { supabaseUrl, supabasePublishableKey } from './config.js?v=zlmfsjuv';
-import { adminScreen } from './admin.js?v=current-class-code';
+import { adminScreen } from './admin.js?v=lesson-form';
 
 const app = document.querySelector('#app');
 const action = document.querySelector('#session-action');
