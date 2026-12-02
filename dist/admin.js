@@ -92,7 +92,10 @@ export async function adminScreen({app,db,unwrap,submit,escape,today,bucket}) {
     app.querySelectorAll('[data-tab]').forEach(element=>element.onclick=run(async()=>{tab=element.dataset.tab;editing=null;await render();}));
     const editor=app.querySelector('#editor');
     if(tab==='classes') {
-      editor.innerHTML=`<h2>새 반 만들기</h2><form>${field('반 이름',input('name','','required'))}${field('시작일',input('opened_on',today(),'type="date" required'))}${save}</form><h2>운영 중인 반</h2>${active.map(item=>`<div class="record" data-id="${item.id}"><strong>${escape(item.name)}</strong> ${field('입장 코드',input('class_code','','type="text" minlength="4" maxlength="64" autocomplete="off" spellcheck="false" placeholder="영문·숫자·하이픈 4자 이상"'))}${button('set-code','입장 코드 저장')}${button('close','반 종료 및 자료 삭제')}<p class="code"></p></div>`).join('')}<h2>종료한 반</h2>${classes.filter(item=>item.closed_at).map(item=>`<div class="record" data-id="${item.id}">${escape(item.name)} ${button('close','자료 정리 다시 실행')}</div>`).join('')}`;
+      const {data:codes,error:codeError}=await db.rpc('get_current_class_codes');
+      const currentCodes=new Map((codes ?? []).map(({class_id,code})=>[class_id,code]));
+      const codePlaceholder=codeError?'불러올 수 없음':'확인 가능한 코드 없음';
+      editor.innerHTML=`<h2>새 반 만들기</h2><form>${field('반 이름',input('name','','required'))}${field('시작일',input('opened_on',today(),'type="date" required'))}${save}</form><h2>운영 중인 반</h2>${active.map(item=>`<div class="record" data-id="${item.id}"><strong>${escape(item.name)}</strong><p>현재 코드 <strong class="current-class-code" aria-live="polite">${escape(currentCodes.get(item.id) ?? codePlaceholder)}</strong></p>${field('새 입장 코드',input('class_code','','type="text" minlength="4" maxlength="64" autocomplete="off" spellcheck="false" placeholder="영문·숫자·하이픈 4자 이상"'))}${button('set-code','입장 코드 저장')}${button('close','반 종료 및 자료 삭제')}<p class="code"></p></div>`).join('')}<h2>종료한 반</h2>${classes.filter(item=>item.closed_at).map(item=>`<div class="record" data-id="${item.id}">${escape(item.name)} ${button('close','자료 정리 다시 실행')}</div>`).join('')}`;
       submit(editor.querySelector('form'),async data=>{
         const name=data.get('name').trim();
         if(!name)throw new Error('반 이름을 적어줘.');
@@ -108,6 +111,7 @@ export async function adminScreen({app,db,unwrap,submit,escape,today,bucket}) {
           if(!confirm('다른 코드로 바꾸면 이 반의 학생들이 새 코드로 다시 입장해야 해. 저장할까?'))return;
           await unwrap(db.rpc('set_class_code',{target_class:record.dataset.id,input_code:value}));
           field.value='';
+          record.querySelector('.current-class-code').textContent=value;
           record.querySelector('.code').textContent='입장 코드를 저장했어.';
         },
         close:async target=>{

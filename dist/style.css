@@ -269,3 +269,5 @@ input[type=checkbox]{accent-color:var(--accent)}
 .concept-folder-tabs button:focus-visible{outline-offset:-3px}
 .concept-folder{background:var(--surface);border:1px solid var(--border);border-top:0;border-radius:0 0 .7rem .7rem}
 @media(max-width:600px){.concept-folder-tabs button{font-size:.875rem;padding-inline:.65rem}}
+
+.current-class-code{color:#b42318}
