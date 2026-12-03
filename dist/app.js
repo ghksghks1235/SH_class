@@ -1,5 +1,5 @@
 import { supabaseUrl, supabasePublishableKey } from './config.js?v=zlmfsjuv';
-import { adminScreen } from './admin.js?v=concept-divider';
+import { adminScreen } from './admin.js?v=lesson-video';
 import { conceptBlocks, conceptText } from './concept-content.js?v=3';
 
 const app = document.querySelector('#app');
@@ -62,6 +62,45 @@ function login() {
 }
 const pdfLibrary = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38';
 let closeReader = () => {};
+
+function configureVideo(video) {
+  video.controls = true;
+  video.setAttribute('controlslist', 'nodownload');
+  video.addEventListener('contextmenu', event => event.preventDefault());
+  video.playsInline = true;
+}
+
+async function openVideo(path, name) {
+  closeReader();
+  document.querySelector('#viewer-title').textContent = name;
+  const video = document.createElement('video');
+  video.className = 'concept-media';
+  video.autoplay = true;
+  configureVideo(video);
+  const message = document.createElement('p');
+  message.className = 'status';
+  message.setAttribute('role', 'status');
+  message.textContent = '영상을 불러오는 중입니다.';
+  viewerContent.replaceChildren(video, message);
+  closeReader = () => {
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+  };
+  if (!viewer.open) viewer.showModal();
+  const failed = () => {
+    if (viewer.open && video.isConnected) message.textContent = '영상을 재생하지 못했습니다. 창을 닫고 다시 열어주세요.';
+  };
+  video.addEventListener('error', failed);
+  try {
+    const url = await signed(path);
+    if (!viewer.open || !video.isConnected) return;
+    video.src = url;
+    message.textContent = '';
+  } catch {
+    failed();
+  }
+}
 
 async function openPdf(path, name) {
   closeReader();
@@ -228,7 +267,7 @@ const noticeCard = row => `<div class="record"><div style="display:flex;flex-wra
 const homeworkItems = row => [...row.homework].sort((a,b)=>a.position-b.position).map(task=>`<p class="homework-line"><span class="homework-label">숙제</span> <span>${escape(task.body)}</span> ${task.due_date?`<strong>${dateLabel(task.due_date)}까지</strong>`:''}</p>`).join('');
 const fileButtons = row => row.lesson_files.length ? `<div class="lesson-resources">${[...row.lesson_files].sort((a,b)=>a.position-b.position).map(file=>`<div class="lesson-resource">
   ${file.description ? `<span class="lesson-resource-description"><span aria-hidden="true">📄</span> ${escape(file.description)}</span>` : ''}
-  <button type="button" data-pdf="${escape(file.path)}" data-name="${escape(file.description || '수업 자료')}" aria-label="수업 자료 보기${file.description ? ': '+escape(file.description) : ''}">수업 자료 보기</button>
+  <button type="button" data-lesson-file="${escape(file.path)}" data-name="${escape(file.description || '수업 자료')}" aria-label="수업 자료 보기${file.description ? ': '+escape(file.description) : ''}">수업 자료 보기</button>
 </div>`).join('')}</div>` : '';
 
 const regularClassDays = {'6MS3':[1,3], '6TS1':[2,4]};
@@ -298,7 +337,13 @@ async function classSchedule() {
     month=dateKey(new Date(year,monthNumber-1+Number(button.dataset.shift),1)).slice(0,7);
     classSchedule().then(()=>content.querySelector(`[data-shift="${button.dataset.shift}"]`)?.focus()).catch(showError);
   });
-  content.querySelectorAll('[data-pdf]').forEach(button=>button.onclick=()=>openPdf(button.dataset.pdf,button.dataset.name).catch(showError));
+  content.querySelectorAll('[data-lesson-file]').forEach(button => {
+    button.onclick = () => {
+      const {lessonFile, name} = button.dataset;
+      const open = /\.mp4$/i.test(lessonFile) ? openVideo : openPdf;
+      open(lessonFile, name).catch(showError);
+    };
+  });
 }
 const gradeSixBooks = ['1031 고급 B', '1031 고급 A', '1031 고급 C', '1031 고급 D'];
 const bookKey = name => name.replace(/\s+/g, '').toUpperCase();
@@ -366,12 +411,9 @@ async function concepts() {
             const node = document.createElement(file.kind==='video'?'video':'img');
             node.className = 'concept-media';
             if (file.kind === 'video') {
-              node.controls = true;
-              node.setAttribute('controlslist', 'nodownload');
-              node.addEventListener('contextmenu', event => event.preventDefault());
+              configureVideo(node);
               node.loop = block.loop === true;
               node.preload = 'none';
-              node.playsInline = true;
             } else {
               node.alt = file.name;
               node.loading = 'lazy';
