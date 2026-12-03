@@ -102,29 +102,6 @@ async function openVideo(path, name) {
   }
 }
 
-function useInPagePdf() {
-  return navigator.userAgentData?.mobile === true
-    || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
-    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-    || matchMedia('(pointer: coarse), (any-pointer: coarse) and (max-width: 1024px), (max-width: 700px)').matches;
-}
-
-async function openPdfInNewTab(path, name) {
-  if (useInPagePdf()) return openPdf(path, name);
-  const tab = window.open('about:blank', '_blank');
-  if (!tab) return openPdf(path, name);
-  try {
-    tab.opener = null;
-    tab.document.title = name;
-    tab.document.body.textContent = 'PDF를 불러오는 중입니다.';
-    const url = await signed(path);
-    if (!tab.closed) tab.location.replace(url);
-  } catch (error) {
-    tab.close();
-    throw error;
-  }
-}
-
 async function openPdf(path, name) {
   closeReader();
   document.querySelector('#viewer-title').textContent = name;
@@ -231,7 +208,6 @@ async function openPdf(path, name) {
     counter.textContent = '';
     message.textContent = '수업 필기를 불러오지 못했어. 창을 닫고 다시 열어줘.';
     try {
-      if (useInPagePdf()) return;
       const link = document.createElement('a');
       link.href = await signed(path);
       link.target = '_blank';
@@ -364,7 +340,7 @@ async function classSchedule() {
   content.querySelectorAll('[data-lesson-file]').forEach(button => {
     button.onclick = () => {
       const {lessonFile, name} = button.dataset;
-      const open = /\.mp4$/i.test(lessonFile) ? openVideo : openPdfInNewTab;
+      const open = /\.mp4$/i.test(lessonFile) ? openVideo : openPdf;
       open(lessonFile, name).catch(showError);
     };
   });
