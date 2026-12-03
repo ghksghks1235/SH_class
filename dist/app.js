@@ -102,10 +102,15 @@ async function openVideo(path, name) {
   }
 }
 
+function useInPagePdf() {
+  return navigator.userAgentData?.mobile === true
+    || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+    || matchMedia('(pointer: coarse), (any-pointer: coarse) and (max-width: 1024px), (max-width: 700px)').matches;
+}
+
 async function openPdfInNewTab(path, name) {
-  const mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
-    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  if (mobile) return openPdf(path, name);
+  if (useInPagePdf()) return openPdf(path, name);
   const tab = window.open('about:blank', '_blank');
   if (!tab) return openPdf(path, name);
   try {
@@ -226,6 +231,7 @@ async function openPdf(path, name) {
     counter.textContent = '';
     message.textContent = '수업 필기를 불러오지 못했어. 창을 닫고 다시 열어줘.';
     try {
+      if (useInPagePdf()) return;
       const link = document.createElement('a');
       link.href = await signed(path);
       link.target = '_blank';
