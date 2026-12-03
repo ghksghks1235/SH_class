@@ -367,6 +367,8 @@ async function concepts() {
             node.className = 'concept-media';
             if (file.kind === 'video') {
               node.controls = true;
+              node.setAttribute('controlslist', 'nodownload');
+              node.addEventListener('contextmenu', event => event.preventDefault());
               node.loop = block.loop === true;
               node.preload = 'none';
               node.playsInline = true;
