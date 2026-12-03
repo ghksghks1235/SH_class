@@ -1,4 +1,4 @@
-import { conceptEditor, encodeConceptBlocks } from './concept-content.js?v=1';
+import { conceptEditor, encodeConceptBlocks } from './concept-content.js?v=2';
 
 export async function adminScreen({app,db,unwrap,submit,escape,today,bucket}) {
   let tab='lessons';
@@ -248,9 +248,9 @@ export async function adminScreen({app,db,unwrap,submit,escape,today,bucket}) {
         const uploads=blocks.filter(block=>block.file);
         const added=await upload(uploads.map(block=>block.file),`concepts/${id}`);
         let uploadIndex=0;
-        const layout=blocks.map(({type,html,path,file})=>{
+        const layout=blocks.map(({type,html,path,file,loop})=>{
           if(type==='text')return {type,html};
-          return {type,path:file?added[uploadIndex++].path:path};
+          return {type,path:file?added[uploadIndex++].path:path,...(type==='video'&&loop===true?{loop:true}:{})};
         });
         try {
           if(added.length) {

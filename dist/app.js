@@ -1,6 +1,6 @@
 import { supabaseUrl, supabasePublishableKey } from './config.js?v=zlmfsjuv';
-import { adminScreen } from './admin.js?v=concept-blocks';
-import { conceptBlocks, conceptText } from './concept-content.js?v=1';
+import { adminScreen } from './admin.js?v=concept-video-loop';
+import { conceptBlocks, conceptText } from './concept-content.js?v=2';
 
 const app = document.querySelector('#app');
 const action = document.querySelector('#session-action');
@@ -361,6 +361,7 @@ async function concepts() {
             node.className = 'concept-media';
             if (file.kind === 'video') {
               node.controls = true;
+              node.loop = block.loop === true;
               node.preload = 'none';
               node.playsInline = true;
             } else {
