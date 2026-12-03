@@ -412,8 +412,9 @@ async function concepts() {
             node.className = 'concept-media';
             if (file.kind === 'video') {
               configureVideo(node);
-              node.loop = block.loop === true;
-              node.preload = 'none';
+              node.loop = true;
+              node.muted = true;
+              node.autoplay = !book.hidden;
             } else {
               node.alt = file.name;
               node.loading = 'lazy';
@@ -435,7 +436,10 @@ async function concepts() {
     booksPanels.forEach((book,i) => {
       book.hidden = i !== index;
       tabs[i].setAttribute('aria-pressed', String(i === index));
-      if (book.hidden) book.querySelectorAll('video').forEach(video=>video.pause());
+      book.querySelectorAll('video').forEach(video => {
+        if (book.hidden) video.pause();
+        else video.play().catch(() => {});
+      });
     });
     initialUnits[index]();
   };
