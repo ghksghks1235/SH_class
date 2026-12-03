@@ -156,15 +156,6 @@ export function conceptEditor(root, post) {
       label.append(input);
       card.append(label);
       entry.input = input;
-      if (block.type === 'video') {
-        const loopLabel = document.createElement('label');
-        const loop = document.createElement('input');
-        loop.type = 'checkbox';
-        loop.checked = block.loop === true;
-        loopLabel.append(loop, ' 반복 재생');
-        card.append(loopLabel);
-        entry.loopControl = loop;
-      }
     }
     list.append(card);
     updateMoves();
@@ -176,21 +167,20 @@ export function conceptEditor(root, post) {
     button.onclick = () => add({type:button.dataset.addBlock}).querySelector('[contenteditable],input[type="file"]')?.focus();
   }
   return () => [...list.children].flatMap(card=>{
-    const {type, editor, input, path, loopControl} = state.get(card);
+    const {type, editor, input, path} = state.get(card);
     if (editor) {
       const content = formatConceptText(editor.innerHTML);
       return content.textContent.trim() ? [{type, html:content.innerHTML}] : [];
     }
-    const playback = loopControl ? {loop:loopControl.checked} : {};
     if (type === 'divider') return [{type}];
     const file = input.files[0];
     if (file?.size) {
       const extension = file.name.split('.').at(-1).toLowerCase();
       const allowed = type === 'image' ? ['png','jpg','jpeg','webp','gif'] : ['mp4','webm','mov'];
       if (!allowed.includes(extension)) throw new Error(`${labels[type]} 파일 형식을 확인해줘.`);
-      return [{type,file,...playback}];
+      return [{type,file}];
     }
     if (!path) throw new Error(`${labels[type]} 파일을 선택해줘.`);
-    return [{type,path,...playback}];
+    return [{type,path}];
   });
 }
