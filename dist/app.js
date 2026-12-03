@@ -102,6 +102,21 @@ async function openVideo(path, name) {
   }
 }
 
+async function openPdfInNewTab(path, name) {
+  const tab = window.open('about:blank', '_blank');
+  if (!tab) return openPdf(path, name);
+  try {
+    tab.opener = null;
+    tab.document.title = name;
+    tab.document.body.textContent = 'PDF를 불러오는 중입니다.';
+    const url = await signed(path);
+    if (!tab.closed) tab.location.replace(url);
+  } catch (error) {
+    tab.close();
+    throw error;
+  }
+}
+
 async function openPdf(path, name) {
   closeReader();
   document.querySelector('#viewer-title').textContent = name;
@@ -340,7 +355,7 @@ async function classSchedule() {
   content.querySelectorAll('[data-lesson-file]').forEach(button => {
     button.onclick = () => {
       const {lessonFile, name} = button.dataset;
-      const open = /\.mp4$/i.test(lessonFile) ? openVideo : openPdf;
+      const open = /\.mp4$/i.test(lessonFile) ? openVideo : openPdfInNewTab;
       open(lessonFile, name).catch(showError);
     };
   });
