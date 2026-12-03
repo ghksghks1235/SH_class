@@ -41,7 +41,7 @@ export function conceptBlocks(post) {
     try {
       const blocks = JSON.parse(body.slice(prefix.length));
       if (Array.isArray(blocks) && blocks.every(block =>
-        block && ((block.type === 'text' && typeof block.html === 'string') ||
+        block && (block.type === 'divider' || (block.type === 'text' && typeof block.html === 'string') ||
         (['image', 'video'].includes(block.type) && typeof block.path === 'string'))
       )) return blocks;
     } catch (error) {
@@ -67,7 +67,7 @@ export function conceptText(block) {
 export function conceptEditor(root, post) {
   const list = root.querySelector('.concept-blocks');
   const files = new Map((post?.concept_files ?? []).map(file=>[file.path,file]));
-  const labels = {text:'텍스트', image:'이미지', video:'동영상'};
+  const labels = {text:'텍스트', image:'이미지', video:'동영상', divider:'구분선'};
   const commands = [
     ['bold','굵게'], ['underline','밑줄'], ['justifyLeft','왼쪽 정렬'],
     ['justifyCenter','가운데 정렬'], ['justifyRight','오른쪽 정렬'],
@@ -96,7 +96,11 @@ export function conceptEditor(root, post) {
     card.querySelector('[data-remove]').onclick = () => { card.remove(); updateMoves(); };
     const entry = {...block};
     state.set(card, entry);
-    if (block.type === 'text') {
+    if (block.type === 'divider') {
+      const divider = document.createElement('hr');
+      divider.className = 'concept-divider';
+      card.append(divider);
+    } else if (block.type === 'text') {
       const editor = conceptText(block);
       editor.contentEditable = 'true';
       editor.setAttribute('role','textbox');
@@ -169,7 +173,7 @@ export function conceptEditor(root, post) {
   const blocks = conceptBlocks(post);
   for (const block of blocks.length ? blocks : [{type:'text'}]) add(block);
   for (const button of root.querySelectorAll('[data-add-block]')) {
-    button.onclick = () => add({type:button.dataset.addBlock}).querySelector('[contenteditable],input[type="file"]').focus();
+    button.onclick = () => add({type:button.dataset.addBlock}).querySelector('[contenteditable],input[type="file"]')?.focus();
   }
   return () => [...list.children].flatMap(card=>{
     const {type, editor, input, path, loopControl} = state.get(card);
@@ -178,6 +182,7 @@ export function conceptEditor(root, post) {
       return content.textContent.trim() ? [{type, html:content.innerHTML}] : [];
     }
     const playback = loopControl ? {loop:loopControl.checked} : {};
+    if (type === 'divider') return [{type}];
     const file = input.files[0];
     if (file?.size) {
       const extension = file.name.split('.').at(-1).toLowerCase();

@@ -302,3 +302,5 @@ input[type=checkbox]{accent-color:var(--accent)}
 .concept-format-tools input[type=color]{width:2.25rem;height:2rem;margin:0;padding:.15rem}
 .concept-edit-block [contenteditable]{min-height:6rem;border:1px solid var(--border);border-radius:.45rem;padding:.55rem}
 .concept-edit-block input[type=file]{margin-bottom:0}
+
+.concept-divider{width:100%;box-sizing:border-box;border:0;border-top:1px solid #d1d5db;margin:12px 0}

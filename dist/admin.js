@@ -1,4 +1,4 @@
-import { conceptEditor, encodeConceptBlocks } from './concept-content.js?v=2';
+import { conceptEditor, encodeConceptBlocks } from './concept-content.js?v=3';
 
 export async function adminScreen({app,db,unwrap,submit,escape,today,bucket}) {
   let tab='lessons';
@@ -157,6 +157,7 @@ export async function adminScreen({app,db,unwrap,submit,escape,today,bucket}) {
           <button type="button" data-add-block="text">+ 텍스트</button>
           <button type="button" data-add-block="image">+ 이미지</button>
           <button type="button" data-add-block="video">+ 동영상</button>
+          <button type="button" data-add-block="divider">+ 구분선</button>
         </div></fieldset>${audience(active,row?.concept_classes.map(link=>link.class_id)??[])}`;
     }
     const alerts=label=>field(label,` <input type="checkbox" name="show_in_alerts" ${row?.show_in_alerts?'checked':''}>`);
@@ -236,7 +237,7 @@ export async function adminScreen({app,db,unwrap,submit,escape,today,bucket}) {
         const selected=data.getAll('class_id');
         if(visible&&!selected.length)throw new Error('공개할 반을 골라줘.');
         const blocks=readBlocks();
-        if(!blocks.length)throw new Error('텍스트, 이미지, 동영상 중 하나 이상 추가해줘.');
+        if(!blocks.some(block=>block.type!=='divider'))throw new Error('텍스트, 이미지, 동영상 중 하나 이상 추가해줘.');
         const book=await unwrap(query('textbooks').upsert({name:bookName},{onConflict:'name'}).select().single());
         const number=Number(data.get('unit'));
         const unit=await unwrap(query('units').upsert({textbook_id:book.id,number},{onConflict:'textbook_id,number'}).select().single());
@@ -250,6 +251,7 @@ export async function adminScreen({app,db,unwrap,submit,escape,today,bucket}) {
         let uploadIndex=0;
         const layout=blocks.map(({type,html,path,file,loop})=>{
           if(type==='text')return {type,html};
+          if(type==='divider')return {type};
           return {type,path:file?added[uploadIndex++].path:path,...(type==='video'&&loop===true?{loop:true}:{})};
         });
         try {

@@ -1,6 +1,6 @@
 import { supabaseUrl, supabasePublishableKey } from './config.js?v=zlmfsjuv';
-import { adminScreen } from './admin.js?v=concept-video-loop';
-import { conceptBlocks, conceptText } from './concept-content.js?v=2';
+import { adminScreen } from './admin.js?v=concept-divider';
+import { conceptBlocks, conceptText } from './concept-content.js?v=3';
 
 const app = document.querySelector('#app');
 const action = document.querySelector('#session-action');
@@ -348,6 +348,12 @@ async function concepts() {
         const container = containers[index];
         const files = new Map(post.concept_files.map(file=>[file.path,file]));
         for (const block of conceptBlocks(post)) {
+          if (block.type === 'divider') {
+            const divider = document.createElement('hr');
+            divider.className = 'concept-divider';
+            container.append(divider);
+            continue;
+          }
           if (block.type === 'text') {
             container.append(conceptText(block));
             continue;
