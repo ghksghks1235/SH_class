@@ -140,7 +140,7 @@ export async function adminScreen({app,db,unwrap,submit,escape,today,bucket}) {
         ${field('수업 구분','<select name="kind" required><option value="">선택</option><option>현행</option><option>창의</option></select>')}
         </div></fieldset>
         <fieldset class="lesson-card"><legend>숙제</legend><div id="tasks">${(tasks.length?tasks:[{}]).map(task=>taskRow(task)).join('')}</div>${button('add-task','+ 숙제 추가')}</fieldset>
-        <fieldset class="lesson-card"><legend>수업 자료</legend>${field('PDF·MP4 첨부',input('files','','type="file" accept=".pdf,.mp4,application/pdf,video/mp4" multiple'))}<div data-file-descriptions></div>${attachments(row?.lesson_files??[])}</fieldset>`;
+        <fieldset class="lesson-card"><legend>수업 자료</legend><div data-lesson-attachments>${lessonAttachmentRow()}</div>${button('add-lesson-file','+ 자료 추가')}${attachments(row?.lesson_files??[])}</fieldset>`;
     } else if(tab==='notices') {
       caption=item=>`${item.kind} · ${item.title}${item.event_date?' · '+item.event_date:''}`;
       body=`${field('제목',input('title',row?.title,'required'))}${field('공지 종류',`<select name="kind"><option>일반</option><option ${row?.kind==='평가'?'selected':''}>평가</option></select>`)}${field('일정 날짜',input('event_date',row?.event_date,'type="date"'))}${field('본문',area('body',row?.body))}${audience(active,row?.notice_classes.map(link=>link.class_id)??[])}`;
@@ -170,11 +170,9 @@ export async function adminScreen({app,db,unwrap,submit,escape,today,bucket}) {
     const readBlocks=tab==='concept_posts'?conceptEditor(form,row):null;
     const conceptId=readBlocks?(row?.id??crypto.randomUUID()):null;
     if(tab==='lessons') {
-      const uploadInput = form.elements.files;
-      uploadInput.addEventListener('change', () => {
-        form.querySelector('[data-file-descriptions]').innerHTML = [...uploadInput.files]
-          .filter(file=>file.size)
-          .map(file=>`<div class="lesson-file"><strong>${escape(file.name)}</strong>${field('자료 설명',input('new_description','','maxlength="120" placeholder="예: 최상위 19쪽 풀이"'))}</div>`).join('');
+      form.querySelector('[data-lesson-attachments]').addEventListener('click',event=>{
+        const remove=event.target.closest('[data-remove-lesson-file]');
+        if(remove)remove.closest('[data-lesson-attachment]').remove();
       });
       const applyKind=()=>{
         const weekday=new Date(form.elements.lesson_date.value+'T00:00:00').getDay();
@@ -188,6 +186,11 @@ export async function adminScreen({app,db,unwrap,submit,escape,today,bucket}) {
       };
     }
     setupButtons(editor,{
+      'add-lesson-file':()=>{
+        const attachments=form.querySelector('[data-lesson-attachments]');
+        attachments.insertAdjacentHTML('beforeend',lessonAttachmentRow());
+        attachments.lastElementChild.querySelector('input[type="file"]').focus();
+      },
       'add-task':()=>editor.querySelector('#tasks').insertAdjacentHTML('beforeend',taskRow({})),
       edit:async target=>{editing=target.dataset.id;await render();},
       new:async()=>{editing=null;await render();},
@@ -207,16 +210,21 @@ export async function adminScreen({app,db,unwrap,submit,escape,today,bucket}) {
       const alertFields=showInAlerts || typeof row?.show_in_alerts === 'boolean'
         ? {show_in_alerts:showInAlerts}
         : {};
-      const files=data.getAll('files').filter(file=>file.size);
       const removePaths=data.getAll('remove_file');
       if(tab==='lessons') {
         const dates=data.getAll('due');
         const tasks=data.getAll('task').map((text,position)=>({lesson_id:id,body:text.trim(),due_date:dates[position]||null,position})).filter(task=>task.body);
+        const uploads=[...form.querySelectorAll('[data-lesson-attachment]')].flatMap(attachment=>{
+          const file=attachment.querySelector('input[type="file"]').files[0];
+          const description=attachment.querySelector('input[type="text"]').value.trim();
+          return file?.size?[{file,description}]:[];
+        });
+        const files=uploads.map(upload=>upload.file);
         const existing=row?.lesson_files??[];
         if(files.some(file=>!/\.(pdf|mp4)$/i.test(file.name)))throw new Error('수업 자료는 PDF 또는 MP4 파일을 골라줘.');
         if(!tasks.length&&!files.length&&!existing.some(file=>!removePaths.includes(file.path)))throw new Error('숙제나 수업 자료를 하나 이상 넣어줘.');
         await upsert(tab,{id,class_id:data.get('class_id'),lesson_date:data.get('lesson_date'),kind:data.get('kind'),published:false,...alertFields});
-        const descriptions=data.getAll('new_description').map(value=>value.trim());
+        const descriptions=uploads.map(upload=>upload.description);
         await saveFiles('lesson_files','lesson_id',id,files,`lessons/${id}`,Math.max(-1,...existing.map(file=>file.position))+1,descriptions);
         for(const [index,file] of existing.entries()) {
           const label=data.get('existing_description_'+index).trim();
@@ -276,6 +284,13 @@ export async function adminScreen({app,db,unwrap,submit,escape,today,bucket}) {
       editing=id;
       await render();
     });
+  }
+  function lessonAttachmentRow(){
+    return `<div class="lesson-file" data-lesson-attachment>
+      ${field('PDF·MP4 첨부',input('lesson_file','','type="file" accept=".pdf,.mp4,application/pdf,video/mp4"'))}
+      ${field('자료 설명',input('lesson_description','','type="text" maxlength="120" placeholder="예: 최상위 19쪽 풀이"'))}
+      <button type="button" data-remove-lesson-file>첨부 칸 삭제</button>
+    </div>`;
   }
   function taskRow(task){
     return `<div class="record lesson-task">${field('숙제 내용',input('task',task.body,'placeholder="예: 최상위 18~20쪽"'))}${field('마감일',input('due',task.due_date,'type="date"'))}<button type="button" data-remove-task aria-label="이 숙제 삭제">삭제</button></div>`;
