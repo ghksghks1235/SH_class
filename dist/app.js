@@ -103,6 +103,9 @@ async function openVideo(path, name) {
 }
 
 async function openPdfInNewTab(path, name) {
+  const mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (mobile) return openPdf(path, name);
   const tab = window.open('about:blank', '_blank');
   if (!tab) return openPdf(path, name);
   try {
