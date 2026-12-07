@@ -1,4 +1,4 @@
-import { openDesktopPdf } from './pdf-ebook.js?v=1';
+import { openDesktopPdf } from './pdf-ebook.js?v=2';
 import { supabaseUrl, supabasePublishableKey } from './config.js?v=zlmfsjuv';
 import { adminScreen } from './admin.js?v=lesson-attachments';
 import { conceptBlocks, conceptText } from './concept-content.js?v=3';
