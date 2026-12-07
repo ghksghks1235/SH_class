@@ -1,0 +1,148 @@
+const libraryUrl = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38';
+
+export async function openDesktopPdf(name, loadFile, openInline) {
+  const mobile = navigator.userAgentData?.mobile
+    || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+    || matchMedia('(pointer: coarse)').matches;
+  const tab = mobile ? null : window.open('about:blank', '_blank');
+  if (!tab) return openInline();
+
+  tab.opener = null;
+  const doc = tab.document;
+  doc.title = name;
+  doc.documentElement.lang = 'ko';
+  const style = doc.createElement('style');
+  style.textContent = `
+    body{margin:0;font:16px system-ui,sans-serif;background:#eef0f3;color:#222}
+    nav{display:flex;justify-content:center;gap:.6rem;padding:.7rem;background:#fff}
+    button{font:inherit;padding:.45rem .9rem;cursor:pointer}
+    main{height:calc(100dvh - 4rem);overflow:auto}
+    canvas{display:block;margin:auto}
+    #status{text-align:center;margin:.5rem}
+    #status:empty{display:none}
+    .print-pages{display:none}
+    @media print{
+      @page{margin:8mm}
+      body{background:white}
+      nav,main,#status{display:none}
+      .print-pages{display:block}
+      .print-pages img{display:block;margin:auto;max-width:100%;max-height:95vh;break-after:page}
+      .print-pages img:last-child{break-after:auto}
+    }`;
+  doc.head.append(style);
+  doc.body.innerHTML = '<nav aria-label="PDF 도구"><button disabled>이전쪽</button><button disabled>다음쪽</button><button disabled>인쇄</button></nav><p id="status" role="status">PDF를 불러오는 중입니다.</p><main aria-label="PDF 페이지"></main>';
+
+  const [prev,next,print] = doc.querySelectorAll('button');
+  const stage = doc.querySelector('main');
+  const status = doc.querySelector('#status');
+  let task;
+  let visibleRender;
+  let closed = false;
+  let resize;
+  const printUrls = [];
+  const releasePrintUrls = () => {
+    for (const url of printUrls.splice(0)) tab.URL.revokeObjectURL(url);
+  };
+  tab.addEventListener('pagehide', () => {
+    closed = true;
+    resize?.disconnect();
+    visibleRender?.cancel();
+    task?.destroy().catch(() => {});
+    releasePrintUrls();
+  }, {once:true});
+
+  try {
+    const [library,file] = await Promise.all([import(libraryUrl+'/build/pdf.mjs'),loadFile()]);
+    const data = await file.arrayBuffer();
+    if (closed) return;
+    library.GlobalWorkerOptions.workerSrc = libraryUrl+'/build/pdf.worker.mjs';
+    task = library.getDocument({data,isEvalSupported:false,cMapUrl:libraryUrl+'/cmaps/',
+      cMapPacked:true,standardFontDataUrl:libraryUrl+'/standard_fonts/'});
+    const pdf = await task.promise;
+    let number = 1;
+    let revision = 0;
+
+    function render(page, scale, density = 1) {
+      const viewport = page.getViewport({scale});
+      const canvas = doc.createElement('canvas');
+      canvas.width = Math.max(1,Math.ceil(viewport.width*density));
+      canvas.height = Math.max(1,Math.ceil(viewport.height*density));
+      canvas.style.width = viewport.width+'px';
+      canvas.style.height = viewport.height+'px';
+      const renderTask = page.render({canvasContext:canvas.getContext('2d'),viewport,
+        transform:[density,0,0,density,0,0]});
+      return {canvas,renderTask};
+    }
+
+    async function showPage() {
+      const request = ++revision;
+      const pageNumber = number;
+      visibleRender?.cancel();
+      prev.disabled = pageNumber === 1;
+      next.disabled = pageNumber === pdf.numPages;
+      try {
+        const page = await pdf.getPage(pageNumber);
+        if (closed || request !== revision) return;
+        const natural = page.getViewport({scale:1});
+        const scale = Math.max(.01,Math.min(stage.clientWidth/natural.width,stage.clientHeight/natural.height));
+        const {canvas,renderTask} = render(page,scale,Math.min(tab.devicePixelRatio || 1,2));
+        visibleRender = renderTask;
+        canvas.setAttribute('role','img');
+        canvas.setAttribute('aria-label',pageNumber+' / '+pdf.numPages+'쪽');
+        await renderTask.promise;
+        if (!closed && request === revision) stage.replaceChildren(canvas);
+      } catch (error) {
+        if (!closed && request === revision && error.name !== 'RenderingCancelledException') {
+          status.textContent = '이 쪽을 표시하지 못했습니다.';
+        }
+      }
+    }
+
+    prev.onclick = () => { if (number > 1) { number--; showPage(); } };
+    next.onclick = () => { if (number < pdf.numPages) { number++; showPage(); } };
+    resize = new tab.ResizeObserver(showPage);
+    resize.observe(stage);
+    status.textContent = '';
+    print.disabled = false;
+    print.onclick = async () => {
+      print.disabled = true;
+      status.textContent = '인쇄를 준비하고 있습니다.';
+      const pages = doc.createElement('section');
+      pages.className = 'print-pages';
+      const cleanup = () => {
+        pages.remove();
+        releasePrintUrls();
+        print.disabled = false;
+      };
+      try {
+        for (let i = 1; i <= pdf.numPages; i++) {
+          const page = await pdf.getPage(i);
+          const natural = page.getViewport({scale:1});
+          const {canvas,renderTask} = render(page,1800/Math.max(natural.width,natural.height));
+          await renderTask.promise;
+          const blob = await new Promise(resolve => canvas.toBlob(resolve));
+          canvas.width = canvas.height = 0;
+          if (closed) return;
+          if (!blob) throw new Error('Unable to prepare print page');
+          const image = doc.createElement('img');
+          image.src = tab.URL.createObjectURL(blob);
+          printUrls.push(image.src);
+          await image.decode();
+          pages.append(image);
+        }
+        if (closed) return;
+        doc.body.append(pages);
+        status.textContent = '';
+        tab.addEventListener('afterprint',cleanup,{once:true});
+        tab.print();
+      } catch {
+        tab.removeEventListener('afterprint',cleanup);
+        cleanup();
+        if (!closed) status.textContent = '인쇄를 준비하지 못했습니다. 다시 시도해주세요.';
+      }
+    };
+  } catch {
+    if (!closed) status.textContent = 'PDF를 불러오지 못했습니다. 탭을 닫고 다시 열어주세요.';
+  }
+}
