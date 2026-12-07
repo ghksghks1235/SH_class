@@ -1,3 +1,4 @@
+import { openDesktopPdf } from './pdf-ebook.js?v=1';
 import { supabaseUrl, supabasePublishableKey } from './config.js?v=zlmfsjuv';
 import { adminScreen } from './admin.js?v=lesson-attachments';
 import { conceptBlocks, conceptText } from './concept-content.js?v=3';
@@ -340,7 +341,9 @@ async function classSchedule() {
   content.querySelectorAll('[data-lesson-file]').forEach(button => {
     button.onclick = () => {
       const {lessonFile, name} = button.dataset;
-      const open = /\.mp4$/i.test(lessonFile) ? openVideo : openPdf;
+      const open = /\.mp4$/i.test(lessonFile) ? openVideo : (path, title) => openDesktopPdf(
+        title, () => unwrap(db.storage.from(bucket).download(path)), () => openPdf(path, title)
+      );
       open(lessonFile, name).catch(showError);
     };
   });
