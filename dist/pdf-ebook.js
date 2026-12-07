@@ -5,11 +5,65 @@ export async function openDesktopPdf(name, loadFile, openInline) {
     || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
     || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
     || matchMedia('(pointer: coarse)').matches;
-  const tab = mobile ? null : window.open('about:blank', '_blank');
-  if (!tab) return openInline();
+  if (mobile || typeof BroadcastChannel === 'undefined') return openInline();
+  const ticket = crypto.randomUUID();
+  const channel = new BroadcastChannel('lesson-pdf-'+ticket);
+  const url = new URL('./pdf-ebook.html', import.meta.url);
+  url.hash = ticket;
+  const tab = window.open(url.href, '_blank');
+  if (!tab) {
+    channel.close();
+    return openInline();
+  }
 
-  tab.opener = null;
-  const doc = tab.document;
+  let claimed = false;
+  const timeout = setTimeout(() => {
+    channel.close();
+    if (!tab.closed) {
+      tab.close();
+      openInline();
+    }
+  }, 8000);
+  channel.onmessage = async ({data}) => {
+    if (claimed || data !== 'ready') return;
+    claimed = true;
+    clearTimeout(timeout);
+    try {
+      channel.postMessage({name,file:await loadFile()});
+    } catch {
+      channel.postMessage({error:true});
+    } finally {
+      channel.close();
+    }
+  };
+}
+
+export function receiveDesktopPdf() {
+  const ticket = location.hash.slice(1);
+  if (!/^[a-f0-9-]{36}$/.test(ticket)) return;
+  const channel = new BroadcastChannel('lesson-pdf-'+ticket);
+  const announce = () => channel.postMessage('ready');
+  const ping = setInterval(announce,250);
+  const close = () => {
+    clearInterval(ping);
+    channel.close();
+  };
+  channel.onmessage = ({data}) => {
+    if (!data?.file && !data?.error) return;
+    close();
+    if (data.error) {
+      document.body.textContent = 'PDF를 불러오지 못했습니다. 탭을 닫고 다시 열어주세요.';
+      return;
+    }
+    renderDesktopPdf(data.name, data.file);
+  };
+  window.addEventListener('pagehide',close,{once:true});
+  announce();
+}
+
+async function renderDesktopPdf(name, file) {
+  const tab = window;
+  const doc = document;
   doc.title = name;
   doc.documentElement.lang = 'ko';
   const style = doc.createElement('style');
@@ -53,7 +107,7 @@ export async function openDesktopPdf(name, loadFile, openInline) {
   }, {once:true});
 
   try {
-    const [library,file] = await Promise.all([import(libraryUrl+'/build/pdf.mjs'),loadFile()]);
+    const library = await import(libraryUrl+'/build/pdf.mjs');
     const data = await file.arrayBuffer();
     if (closed) return;
     library.GlobalWorkerOptions.workerSrc = libraryUrl+'/build/pdf.worker.mjs';
