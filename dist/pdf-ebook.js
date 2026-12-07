@@ -85,9 +85,9 @@ async function renderDesktopPdf(name, file) {
       .print-pages img:last-child{break-after:auto}
     }`;
   doc.head.append(style);
-  doc.body.innerHTML = '<nav aria-label="PDF 도구"><button disabled>이전쪽</button><button disabled>다음쪽</button><button disabled>인쇄</button></nav><p id="status" role="status">PDF를 불러오는 중입니다.</p><main aria-label="PDF 페이지"></main>';
+  doc.body.innerHTML = '<nav aria-label="PDF 도구"><button disabled>이전쪽</button><button disabled>다음쪽</button><button disabled>인쇄</button><button aria-label="축소" disabled>−</button><button aria-label="확대" disabled>+</button></nav><p id="status" role="status">PDF를 불러오는 중입니다.</p><main aria-label="PDF 페이지"></main>';
 
-  const [prev,next,print] = doc.querySelectorAll('button');
+  const [prev,next,print,zoomOut,zoomIn] = doc.querySelectorAll('button');
   const stage = doc.querySelector('main');
   const status = doc.querySelector('#status');
   let task;
@@ -115,6 +115,7 @@ async function renderDesktopPdf(name, file) {
       cMapPacked:true,standardFontDataUrl:libraryUrl+'/standard_fonts/'});
     const pdf = await task.promise;
     let number = 1;
+    let zoom = 1;
     let revision = 0;
 
     function render(page, scale, density = 1) {
@@ -135,12 +136,16 @@ async function renderDesktopPdf(name, file) {
       visibleRender?.cancel();
       prev.disabled = pageNumber === 1;
       next.disabled = pageNumber === pdf.numPages;
+      zoomOut.disabled = zoom <= 0.75;
+      zoomIn.disabled = zoom >= 3;
       try {
         const page = await pdf.getPage(pageNumber);
         if (closed || request !== revision) return;
         const natural = page.getViewport({scale:1});
-        const scale = Math.max(.01,Math.min(stage.clientWidth/natural.width,stage.clientHeight/natural.height));
-        const {canvas,renderTask} = render(page,scale,Math.min(tab.devicePixelRatio || 1,2));
+        const fit = Math.max(.01,Math.min(stage.clientWidth/natural.width,stage.clientHeight/natural.height));
+        const scale = fit * zoom;
+        const density = Math.min(tab.devicePixelRatio || 1,2,Math.sqrt(12000000/(natural.width*natural.height*scale*scale)));
+        const {canvas,renderTask} = render(page,scale,density);
         visibleRender = renderTask;
         canvas.setAttribute('role','img');
         canvas.setAttribute('aria-label',pageNumber+' / '+pdf.numPages+'쪽');
@@ -153,8 +158,21 @@ async function renderDesktopPdf(name, file) {
       }
     }
 
-    prev.onclick = () => { if (number > 1) { number--; showPage(); } };
-    next.onclick = () => { if (number < pdf.numPages) { number++; showPage(); } };
+    function turn(step) {
+      const target = number + step;
+      if (target < 1 || target > pdf.numPages) return;
+      number = target;
+      stage.scrollTop = 0;
+      showPage();
+    }
+    function resizePage(step) {
+      zoom = Math.min(3, Math.max(0.75, zoom + step));
+      showPage();
+    }
+    prev.onclick = () => turn(-1);
+    next.onclick = () => turn(1);
+    zoomOut.onclick = () => resizePage(-0.25);
+    zoomIn.onclick = () => resizePage(0.25);
     resize = new tab.ResizeObserver(showPage);
     resize.observe(stage);
     status.textContent = '';
