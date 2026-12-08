@@ -8,7 +8,7 @@ export async function openDesktopPdf(name, loadFile, openInline) {
   if (mobile || typeof BroadcastChannel === 'undefined') return openInline();
   const ticket = crypto.randomUUID();
   const channel = new BroadcastChannel('lesson-pdf-'+ticket);
-  const url = new URL('./pdf-ebook.html?v=5', import.meta.url);
+  const url = new URL('./pdf-ebook.html?v=6', import.meta.url);
   url.hash = ticket;
   const tab = window.open(url.href, '_blank');
   if (!tab) {
@@ -71,6 +71,7 @@ async function renderDesktopPdf(name, file) {
     body{margin:0;font:16px system-ui,sans-serif;background:#eef0f3;color:#222}
     nav{display:flex;justify-content:center;gap:.25rem;width:fit-content;margin:.25rem auto;padding:.2rem .3rem;background:#E9E5E3;border-radius:.35rem}
     button{font:inherit;font-size:.875rem;line-height:1.2;padding:.25rem .5rem;background:#FFFFFF;color:#292524;border:1px solid #A8A29E;border-radius:.25rem;cursor:pointer}
+    .pdf-page-count{align-self:center;min-width:3.5em;text-align:center;font-size:.875rem;font-variant-numeric:tabular-nums;color:#57534E}
     button:disabled{opacity:.55;cursor:default}
     main{height:calc(100dvh - 2.8rem);overflow:auto}
     canvas{display:block;margin:auto}
@@ -86,11 +87,12 @@ async function renderDesktopPdf(name, file) {
       .print-pages img:last-child{break-after:auto}
     }`;
   doc.head.append(style);
-  doc.body.innerHTML = '<nav aria-label="PDF 도구"><button disabled>이전쪽</button><button disabled>다음쪽</button><button disabled>인쇄</button><button aria-label="축소" disabled>−</button><button aria-label="확대" disabled>+</button></nav><p id="status" role="status">PDF를 불러오는 중입니다.</p><main aria-label="PDF 페이지"></main>';
+  doc.body.innerHTML = '<nav aria-label="PDF 도구"><button disabled>이전쪽</button><span class="pdf-page-count" role="status" aria-label="쪽 번호">—</span><button disabled>다음쪽</button><button disabled>인쇄</button><button aria-label="축소" disabled>−</button><button aria-label="확대" disabled>+</button></nav><p id="status" role="status">PDF를 불러오는 중입니다.</p><main aria-label="PDF 페이지"></main>';
 
   const [prev,next,print,zoomOut,zoomIn] = doc.querySelectorAll('button');
   const stage = doc.querySelector('main');
   const status = doc.querySelector('#status');
+  const pageCount = doc.querySelector('.pdf-page-count');
   let task;
   let visibleRender;
   let closed = false;
@@ -134,6 +136,7 @@ async function renderDesktopPdf(name, file) {
     async function showPage() {
       const request = ++revision;
       const pageNumber = number;
+      pageCount.textContent = pageNumber + ' / ' + pdf.numPages;
       visibleRender?.cancel();
       prev.disabled = pageNumber === 1;
       next.disabled = pageNumber === pdf.numPages;
