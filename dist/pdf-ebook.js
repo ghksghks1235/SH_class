@@ -8,7 +8,7 @@ export async function openDesktopPdf(name, loadFile, openInline) {
   if (mobile || typeof BroadcastChannel === 'undefined') return openInline();
   const ticket = crypto.randomUUID();
   const channel = new BroadcastChannel('lesson-pdf-'+ticket);
-  const url = new URL('./pdf-ebook.html', import.meta.url);
+  const url = new URL('./pdf-ebook.html?v=5', import.meta.url);
   url.hash = ticket;
   const tab = window.open(url.href, '_blank');
   if (!tab) {
