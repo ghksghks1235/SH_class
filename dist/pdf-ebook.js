@@ -69,8 +69,9 @@ async function renderDesktopPdf(name, file) {
   const style = doc.createElement('style');
   style.textContent = `
     body{margin:0;font:16px system-ui,sans-serif;background:#eef0f3;color:#222}
-    nav{display:flex;justify-content:center;gap:.25rem;width:fit-content;margin:.25rem auto;padding:.2rem .3rem;background:#fff;border-radius:.35rem}
-    button{font:inherit;font-size:.875rem;line-height:1.2;padding:.25rem .5rem;cursor:pointer}
+    nav{display:flex;justify-content:center;gap:.25rem;width:fit-content;margin:.25rem auto;padding:.2rem .3rem;background:#E9E5E3;border-radius:.35rem}
+    button{font:inherit;font-size:.875rem;line-height:1.2;padding:.25rem .5rem;background:#FFFFFF;color:#292524;border:1px solid #A8A29E;border-radius:.25rem;cursor:pointer}
+    button:disabled{opacity:.55;cursor:default}
     main{height:calc(100dvh - 2.8rem);overflow:auto}
     canvas{display:block;margin:auto}
     #status{text-align:center;margin:.5rem}
